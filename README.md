@@ -84,7 +84,7 @@ Hooks observe prompts and tool I/O to keyword-match Foundry-specific actions; no
 > **Cursor** doesn't always run plugin hooks, and it reports no error when it skips them ([#182](https://github.com/CrowdStrike/foundry-skills/issues/182)):
 >
 > - The IDE loads a plugin's hooks only when **Include Third-Party Plugins, Skills, and Other Configs** is on, including for Marketplace installs. Turn it on, or copy the entries from `hooks/hooks-cursor.json` into `~/.cursor/hooks.json` and change each `./hooks/...` command to an absolute path in the plugin's install folder. Refresh that copy when the plugin updates.
-> - The CLI (`agent`) runs the routing hook (`beforeSubmitPrompt`) only when your user or project `hooks.json` also defines `beforeSubmitPrompt`, and never in `-p` mode.
+> - The CLI (`agent`) never runs the routing hook (`beforeSubmitPrompt`) in `-p` mode, even when your project `hooks.json` defines it too. In an interactive session, it runs only when your user or project `hooks.json` also defines `beforeSubmitPrompt`.
 > - Over ACP, only the CLI guard runs. The session-start and routing hooks don't fire.
 
 Local Codex installs made with skill symlinks, and other assistants that do not load bundled hooks, must apply the documented `--no-prompt` guardrails and run the OpenAPI adaptation helper explicitly. Skill-specific helpers live beside their `SKILL.md` files so Agent Skills and plugin installations remain self-contained; this packaging is separate from Falcon Foundry CLI connectivity, which is covered by the sandbox diagnostics in the debugging skill.
