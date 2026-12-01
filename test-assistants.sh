@@ -593,6 +593,9 @@ fi
 # ── Assistants ─────────────────────────────────────────────────
 # name|binary|source|argv   (%%PROMPT%% substituted at run time)
 #
+# Cursor in -p mode never emits beforeSubmitPrompt, so its runs exercise the
+# skills and the CLI guard but not the skill router. A Cursor pass doesn't show
+# that routing works there (#182).
 # Codex gets no sandbox-bypass flag on purpose. Its sandbox is what breaks the
 # CLI's token-cache write, so bypassing it would make this pass while users fail.
 ASSISTANTS=(
