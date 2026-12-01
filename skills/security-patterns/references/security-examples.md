@@ -159,7 +159,7 @@ if __name__ == "__main__":
 
 ## Role-Based Collection Access
 
-The FDK `Request` has no roles field, so don't build role checks into function code. Gate the collection itself with `permissions` and assign the role in the console; see the RBAC section of the parent skill and the full manifest example at the end of this file. To narrow what a handler returns, filter server-side with FQL on `x-cs-indexable` fields:
+Gate the handler and the collection with `permissions` and assign the role in the console: the gateway rejects a call to a gated handler with `403` before the function runs, and a gated collection rejects the page's reads and writes. The [complete RBAC example](#rbac--complete-manifest-wiring-example) shows how to declare the key and apply it to both artifacts. A handler that needs to vary its output by role can read `request.context.get("foundry", {}).get("permissions", {})`; workflow calls don't include it. To narrow what a handler returns, filter server-side with FQL on `x-cs-indexable` fields:
 
 ```python
 from falconpy import CustomStorage
@@ -311,7 +311,7 @@ Foundry apps don't set HTTP response headers, so `X-Frame-Options`, `frame-ances
 
 ## Secure Manifest Settings (Full Example)
 
-The security-relevant parts of a `manifest.yml`. The CLI generates every entry; edit only the values shown.
+The security-relevant parts of a `manifest.yml`. The CLI generates every entry; edit only the values shown. Declare `myapp:access` and its role as shown in the complete RBAC example below.
 
 ```yaml
 # Minimal OAuth scopes: only what the functions call
@@ -341,7 +341,7 @@ functions:
         method: POST
         api_path: /process
         request_schema: request_schema.json
-        permissions: []
+        permissions: [ "myapp:access" ]
     language: python
     max_exec_duration_seconds: 30   # bound runaway executions
 
@@ -406,7 +406,7 @@ logger.info(f"Processing user {email} with token {api_token}")
 
 ## RBAC — Complete Manifest Wiring Example
 
-End-to-end RBAC for an app with one page, one nav link, and one collection — the artifact-gate step from the RBAC section of the parent skill.
+End-to-end RBAC for an app with one page, one nav link, one function handler, and one collection — the artifact-gate step from the RBAC section of the parent skill.
 
 ```yaml
 # manifest.yml (relevant sections)
@@ -436,6 +436,17 @@ ui:
         name: Dashboard
         permissions: [ "myapp:access" ]   # hides the menu entry
         ref: pages.dashboard
+
+functions:
+  - name: process-alerts
+    path: functions/process-alerts
+    language: python
+    handlers:
+      - name: process
+        method: POST
+        api_path: /process
+        request_schema: request_schema.json
+        permissions: [ "myapp:access" ]   # the gateway checks before running the handler
 
 collections:
   - name: app_config
