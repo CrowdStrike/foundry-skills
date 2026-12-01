@@ -8,6 +8,8 @@ No network or credentials needed; tests read skill files directly.
 import os
 import re
 
+import yaml
+
 _ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 
@@ -1187,6 +1189,20 @@ class TestRbacWiring:
     def test_rollback_resets_gates_to_empty_lists(self):
         for path in (self.SKILL, self.EXAMPLES):
             assert "permissions: []" in _read_skill(path), path
+
+    def test_manifest_examples_gate_handlers_with_the_declared_permission(self):
+        examples = re.findall(
+            r"^```yaml\n(# (?:Minimal OAuth scopes:.*?|manifest\.yml \(relevant sections\)).*?)^```",
+            _read_skill(self.EXAMPLES), re.M | re.S,
+        )
+        assert len(examples) == 2
+        secure, rbac = map(yaml.safe_load, examples)
+        permission = "myapp:access"
+        assert permission in rbac["auth"]["permissions"]
+        assert any(permission in role["permissions"] for role in rbac["auth"]["roles"])
+        for manifest in (secure, rbac):
+            handler, = manifest["functions"][0]["handlers"]
+            assert handler["permissions"] == [permission]
 
     def test_permissions_create_limits_quote_the_cli(self):
         content = _read_skill(self.SKILL)
