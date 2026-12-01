@@ -372,9 +372,7 @@ curl -X POST http://localhost:8081 -H 'Content-Type: application/json' \
 
 Every FalconPy service class call requires the correct OAuth scope(s) declared in your manifest's `auth.scopes` array. Without them the function gets a 403 at runtime; `foundry apps validate` doesn't catch it.
 
-> **⚠️ Scope names don't always match class names.** `Hosts` needs `devices:read`, not `hosts:read`. Use this table, don't guess.
-
-> **Only allowlisted scopes validate.** A scope the swagger names can still be rejected with `scopes are not allowed in foundry app`. Check the allowlist in `security-patterns` (`references/scope-allowlist.md`) before adding a scope that isn't in this table.
+> **⚠️ Scope names don't always match class names.** `Hosts` needs `devices:read`, not `hosts:read`. Use this table, don't guess. For a scope not in it, check `security-patterns`' allowlist first.
 
 > **Built-in capabilities don't need scopes.** API integrations, collections, and workflows work without declaring their scopes when used through Foundry's built-in SDK patterns (`falcon.apiIntegration()`, `CustomStorage()` for app collections, etc.). Only declare scopes when calling Falcon platform APIs directly via FalconPy service classes.
 
