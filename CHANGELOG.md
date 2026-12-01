@@ -8,7 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 
 ### Added
 
-- **Workflows outside the app** — an app can only start its own workflows: a Falcon Fusion workflow built in the console returns `404` `no workflow artifact found` from foundry-js and from FalconPy `Workflows.execute`, by name or by definition ID. `ui-development`, `debugging-workflows`, and `functions-falcon-api` say so and point to moving the workflow into the app. `workflows-development` shows the single-CID alternative, calling it as an `on_demand_workflow` step, and says it locks the outside workflow against delete and replace while the app uses it, and that `async: true` returns without the child's output.
+- **Workflows outside the app** — an app can only start its own workflows: a Falcon Fusion workflow built in the console returns `404` `no workflow artifact found` (also reported as `no app artifacts found of type SYSTEM_WORKFLOW`) from foundry-js and from FalconPy `Workflows.execute`, by name or by definition ID. `ui-development`, `debugging-workflows`, and `functions-falcon-api` say so and point to moving the workflow into the app. `workflows-development` shows the single-CID alternative, calling it as an `on_demand_workflow` step, and says it locks the outside workflow against delete and replace while the app uses it, and that `async: true` returns without the child's output.
 
 ### Changed
 

@@ -1260,6 +1260,11 @@ class TestOutsideWorkflows:
         for path in (self.FOUNDRY_JS, self.DEBUG, self.FUNCTIONS, self.EXAMPLES):
             assert self.ERROR in _read_skill(path), path
 
+    def test_the_reported_wording_is_listed_where_users_search(self):
+        """Users report this 404 as SYSTEM_WORKFLOW; the debugging row must match either text."""
+        for path in (self.FOUNDRY_JS, self.DEBUG, self.FUNCTIONS):
+            assert "no app artifacts found of type SYSTEM_WORKFLOW" in _read_skill(path), path
+
     def test_moving_into_the_app_is_the_first_fix(self):
         for path in (self.FOUNDRY_JS, self.DEBUG, self.EXAMPLES):
             content = _read_skill(path)
