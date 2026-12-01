@@ -340,6 +340,18 @@ class TestAIAgentsSkill:
         assert 'model: ""' in content
         assert "platform default" in content.lower()
 
+    def test_orphaned_agent_cannot_be_deleted_by_hand(self):
+        """An agent orphaned by `agents delete` stays app-owned and can't be removed.
+
+        The skill once said to delete the orphan in the AgentWorks console. The
+        console has no Delete for it and the API rejects the call with code 1012.
+        """
+        skill = _read_skill(self.SKILL)
+        assert "remove the orphan by hand" not in skill
+        assert "Delete the orphan in the console" not in skill
+        assert "Foundry app attribution mismatch" in skill
+        assert "Foundry app attribution mismatch" in _read_skill(self.SCHEMA)
+
     def test_tools_reference_formats(self):
         """All three tools reference shapes, with exact operation casing."""
         content = _read_skill(self.SKILL)

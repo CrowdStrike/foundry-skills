@@ -10,6 +10,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 
 - **Scope allowlist** — `foundry apps validate` and deploy now reject any `auth.scopes` entry that isn't on the Falcon Foundry scope allowlist (`scopes are not allowed in foundry app`). `security-patterns` lists the 185 allowed scopes and the artifact scopes Foundry adds itself (`custom-storage`, `workflow`, `foundry-pages`, and so on), and says to add a scope by hand only when it's on the allowlist but CLI 2.1.2's `foundry auth scopes add` rejects it (later CLI versions check the server's allowlist). It no longer says validate accepts any scope added by hand.
 
+### Fixed
+
+- **Orphaned app agents can't be deleted by hand** — `ai-agents-development` said to delete an agent orphaned by `foundry agents delete` in the AgentWorks console. While the app exists the orphan stays app-owned: the console has no Delete, **Disable agent** returns `400`, and the AgentWorks API returns `400` code `1012` "Foundry app attribution mismatch". The skill now says so, notes that removing the whole `ai` block orphans agents the same way, and gives the real options: leave the orphan, ask CrowdStrike support, or `foundry apps delete`. `manifest-schema.md` notes that app ownership outlives the manifest entry.
+
 ## [1.7.1] - 2026-11-10
 
 ### Added
