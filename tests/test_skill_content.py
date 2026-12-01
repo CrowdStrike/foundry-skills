@@ -761,6 +761,18 @@ class TestLiveAppLessons:
         assert "scopes are not allowed in foundry app" in content
         assert "references/scope-allowlist.md" in content
 
+    def test_handler_role_gates_enforced_at_the_gateway(self):
+        content = _read_skill(self.SECURITY)
+        assert "functions[].handlers[].permissions" in content
+        assert "not authorized to run the capability" in content, \
+            "the gateway's 403 is what a page has to catch"
+        assert "/faas-gateway/entities/execution/v1" in content, \
+            "a direct gateway call is blocked too, not only the page's call"
+        assert "hides **Open app**" in content
+        examples = _read_skill("skills/security-patterns/references/security-examples.md")
+        assert "has no roles field" not in examples, \
+            "the gateway enforces handler roles, so this isn't why function code skips role checks"
+
     def test_manifest_hand_edit_exceptions_agree(self):
         workflow = _read_skill(self.WORKFLOW)
         assert "allowlisted `auth.scopes` names that `scopes add` rejects" in workflow

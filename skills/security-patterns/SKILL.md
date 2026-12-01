@@ -80,6 +80,8 @@ collections:
     permissions: [ "myapp:access" ]
 ```
 
+**Gate a function per handler.** Put the key in a handler's `permissions:` list (`functions[].handlers[].permissions`). The gateway checks it before the function runs: a user without the role gets HTTP `403` `not authorized to run the capability` and no execution starts, whether the page calls the handler or someone sends the same request to `/faas-gateway/entities/execution/v1` themselves. So an app can stay open to everyone and gate only its write handlers: leave the page and navigation link without permissions, gate the handlers that create or change things, and have the page catch the `403` and say which role is needed. Gating the home page instead hides **Open app** in the App Catalog from every user without the role.
+
 `foundry apps validate --no-prompt` is a free syntax check before deploying. A full end-to-end manifest example is in [references/security-examples.md](references/security-examples.md).
 
 ### New roles auto-assign to all Falcon Administrators
