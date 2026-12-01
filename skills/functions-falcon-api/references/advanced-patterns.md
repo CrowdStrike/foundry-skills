@@ -146,7 +146,7 @@ Offset paging over a list other people keep changing skips and repeats items. Pa
 
 ## Workflows API Under the App Identity
 
-The Workflows search APIs (definitions, executions, activities, triggers) answer `400` `unsupported workflow artifact operation` to a function running as the installed app, while an API client gets `200` for the same call. Adding the app ID header doesn't help. Read run history from the Fusion execution logs in Next-Gen SIEM (`#repo=fusion`) instead. A UI page runs with the user's session, so it can read one execution with foundry-js `getEntitiesExecutionResultsV1` under `workflow:read` (see `ui-development`).
+The Workflows search APIs (definitions, executions, activities, triggers) answer `400` `unsupported workflow artifact operation` to a function running as the installed app, while an API client gets `200` for the same call. Adding the app ID header doesn't help. Read run history from the Fusion execution logs in Next-Gen SIEM (`#repo=fusion`) instead. `Workflows.execute` on a workflow outside the app returns `404` `no workflow artifact found`, by `name` or by `definition_id`; the app can only start its own workflows. A `404` `no app artifacts found of type SYSTEM_WORKFLOW`, seen from `search_definitions`, means the same thing. A UI page runs with the user's session, so it can read one execution with foundry-js `getEntitiesExecutionResultsV1` under `workflow:read` (see `ui-development`).
 
 ## Counter-Rationalizations Table
 
