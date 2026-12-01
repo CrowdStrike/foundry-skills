@@ -29,9 +29,9 @@ These scopes aren't on the allowlist, but validate accepts them. Foundry adds th
 
 The exception is a function that uses the FalconPy Uber class (`APIHarnessV2`). Foundry detects a function's scopes from its service class imports, such as `from falconpy import CustomStorage`, so an Uber class call gets no scopes added. Switch to the service class, or list the scopes in `auth.scopes` yourself.
 
-## `foundry auth scopes add` uses an older, built-in list
+## CLI 2.1.2's `scopes add` uses an older, built-in list
 
-As of CLI 2.1.2, `scopes add` checks names against its own list of 148 scopes, not the server's allowlist. It rejects 43 allowlisted scopes, including `cases:read`, `humio-auth-proxy:read`, and `ngsiem-persisted-aggregations:read`. When it rejects a scope that is in the table below, add the scope to `auth.scopes` in `manifest.yml` by hand. `foundry apps validate` and deploy accept it. When the scope isn't in the table, adding it by hand won't help: validate rejects it.
+CLI 2.1.2's `scopes add` checks names against its own list of 148 scopes, not the server's allowlist. It rejects 43 allowlisted scopes, including `cases:read`, `humio-auth-proxy:read`, and `ngsiem-persisted-aggregations:read`. When it rejects a scope that is in the table below, add the scope to `auth.scopes` in `manifest.yml` by hand. `foundry apps validate` and deploy accept it. When the scope isn't in the table, adding it by hand won't help: validate rejects it. CLI versions after 2.1.2 check the server's allowlist, accept the artifact scopes above, and mark scopes the CID isn't subscribed to `(Not available)`, so with them `scopes add` works for every allowlisted scope.
 
 ## Allowed scopes (185)
 

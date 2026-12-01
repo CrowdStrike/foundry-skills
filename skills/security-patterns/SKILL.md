@@ -124,7 +124,7 @@ foundry auth scopes add --scopes "devices:read,detects:read" --no-prompt
 ```
 
 - **Only allowlisted scopes pass validation.** `foundry apps validate` and deploy reject any `auth.scopes` entry that isn't on the platform allowlist: `Invalid Auth - scopes are not allowed in foundry app: <scope>`. Check a scope against [references/scope-allowlist.md](references/scope-allowlist.md) before adding it. A scope that the API swagger names isn't always on the allowlist. When one isn't, don't add it; tell the user to request it from CrowdStrike.
-- **`scopes add` rejects some allowlisted scopes.** Its built-in list is older than the allowlist. As of CLI 2.1.2 it rejects 43 allowlisted scopes, including `humio-auth-proxy:read` (which Falcon Next-Gen SIEM searches need), `cases:read`, and `ngsiem-persisted-aggregations:read`. When it rejects a scope that is on the allowlist, add the scope to `auth.scopes` in `manifest.yml` by hand.
+- **CLI 2.1.2's `scopes add` rejects some allowlisted scopes.** It checks a built-in list instead of the server's allowlist, and rejects 43 allowlisted scopes, including `humio-auth-proxy:read` (which Falcon Next-Gen SIEM searches need), `cases:read`, and `ngsiem-persisted-aggregations:read`. With 2.1.2, add those to `auth.scopes` in `manifest.yml` by hand. Later CLI versions check the server's allowlist and mark scopes the CID isn't subscribed to `(Not available)`.
 - **Adding a scope makes the next release a major version**, and the app's users must accept the new permission before it takes effect. Decide the app's scopes before its first release, but don't add ones it may never use (see Minimal Scope Principle).
 
 ### Minimal Scope Principle
