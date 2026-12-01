@@ -85,6 +85,14 @@ class TestNGSIEMQueryRecipe:
         assert 'started.get("body")' not in content, \
             "start_search renames body -> resources on success"
 
+    def test_method_names_checked_before_calling(self):
+        """An eval agent called the nonexistent query_combined_policies; the skill says to check dir() first."""
+        content = _read_skill(self.SKILL)
+        assert "Check a method exists before calling it" in content
+        assert "AttributeError" in content, "say how a guessed name fails, since validate passes"
+        assert 'print(dir(falconpy.' in content, "give the agent the command, not just the advice"
+        assert "not `query_combined_policies`" in content
+
     def test_blog_reference_included(self):
         """Must link to the Tech Hub blog post as reference."""
         content = _read_skill(self.SKILL)

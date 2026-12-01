@@ -297,7 +297,7 @@ auth:
 
 ### Reference
 
-- [Exporting Falcon Next-Gen SIEM Query Results to CSV with Falcon Foundry](https://www.crowdstrike.com/tech-hub/ng-siem/exporting-falcon-next-gen-siem-query-results-to-csv-with-falcon-foundry/) — background on async LogScale querying from Foundry, plus CSV export. Note that this post reaches for `FoundryLogScale` with `mode="async"`; the `NGSIEM` pattern above is what has been verified end-to-end against the queryjobs API in a deployed app. Use the pattern above, and treat the post as context for the surrounding workflow (time ranges, result handling, export).
+- [Exporting Falcon Next-Gen SIEM Query Results to CSV with Falcon Foundry](https://www.crowdstrike.com/tech-hub/ng-siem/exporting-falcon-next-gen-siem-query-results-to-csv-with-falcon-foundry/) — background on async LogScale querying from Foundry, plus CSV export. The post uses `FoundryLogScale` with `mode="async"`; use the `NGSIEM` pattern above, which is verified end-to-end in a deployed app.
 
 ## Falcon Next-Gen SIEM Content APIs
 
@@ -370,11 +370,13 @@ curl -X POST http://localhost:8081 -H 'Content-Type: application/json' \
 
 ## OAuth Scopes for manifest.yml
 
-Every FalconPy service class call requires the correct OAuth scope(s) declared in your manifest's `auth.scopes` array. Without them the function gets a 403 at runtime; `foundry apps validate` doesn't catch it.
+Every FalconPy service class call needs its OAuth scope(s) in `auth.scopes`. Without them the function gets a 403 at runtime; `foundry apps validate` doesn't catch it.
 
 > **⚠️ Scope names don't always match class names.** `Hosts` needs `devices:read`, not `hosts:read`. Use this table, or `security-patterns`' allowlist; don't guess.
 
-> **Built-in capabilities don't need scopes.** API integrations, collections, and workflows work without declaring their scopes when used through Foundry's built-in SDK patterns (`falcon.apiIntegration()`, `CustomStorage()` for app collections, etc.). Only declare scopes when calling Falcon platform APIs directly via FalconPy service classes.
+> **Check a method exists before calling it.** A guessed name passes validate, then fails with `AttributeError` (`ContentUpdatePolicies` has `query_policies_combined`, not `query_combined_policies`): `python3 -c "import falconpy; print(dir(falconpy.ContentUpdatePolicies))"`.
+
+> **Built-in capabilities don't need scopes.** API integrations, collections, and workflows work without them through Foundry's SDK patterns (`falcon.apiIntegration()`, `CustomStorage()` for app collections). Declare scopes only for other FalconPy service classes.
 
 ### Scope Reference
 
