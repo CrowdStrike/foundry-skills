@@ -117,18 +117,15 @@ When you gate a collection that a workflow also writes to via a `system_action: 
 
 Scopes control which Falcon Platform APIs the app can access. Format: `<source>:<operation>` (e.g., `devices:read`, `detects:write`).
 
-| Scopes set automatically | Scopes need explicit addition |
-|--------------------------|-------------------------------|
-| API integrations, Collections, Dashboards, Queries, UI navigation, UI sockets, Workflows | Functions, UI extensions, UI pages, RTR scripts |
+Foundry adds each artifact's own scopes for you (`custom-storage:*` for collections, `workflow:*` for workflows, `foundry-pages:*` for UI pages, and so on), so leave those out of `auth.scopes`. A function also gets the scopes of the FalconPy service classes it imports. Every other Falcon API that a function, UI page, UI extension, or RTR script calls needs its scope in `auth.scopes`:
 
 ```bash
 foundry auth scopes add --scopes "devices:read,detects:read" --no-prompt
 ```
 
-Only use `foundry auth scopes add` for Falcon Platform API scopes needed by functions, UI extensions, UI pages, or RTR scripts. OAuth scopes for CLI-created artifacts are managed automatically.
-
+- **Only allowlisted scopes pass validation.** `foundry apps validate` and deploy reject any `auth.scopes` entry that isn't on the platform allowlist: `Invalid Auth - scopes are not allowed in foundry app: <scope>`. Check a scope against [references/scope-allowlist.md](references/scope-allowlist.md) before adding it. A scope that the API swagger names isn't always on the allowlist. When one isn't, don't add it; tell the user to request it from CrowdStrike.
+- **`scopes add` rejects some allowlisted scopes.** Its built-in list is older than the allowlist. As of CLI 2.1.2 it rejects 43 allowlisted scopes, including `humio-auth-proxy:read` (which Falcon Next-Gen SIEM searches need), `cases:read`, and `ngsiem-persisted-aggregations:read`. When it rejects a scope that is on the allowlist, add the scope to `auth.scopes` in `manifest.yml` by hand.
 - **Adding a scope makes the next release a major version**, and the app's users must accept the new permission before it takes effect. Decide the app's scopes before its first release, but don't add ones it may never use (see Minimal Scope Principle).
-- **`scopes add` rejects some valid scope names.** Its built-in list is incomplete (as of CLI 2.1.2 it rejects `humio-auth-proxy:read`, which Falcon Next-Gen SIEM searches need, and `ngsiem-persisted-aggregations:read`). When the API's swagger names a scope the CLI rejects, add it to `auth.scopes` in `manifest.yml` by hand. `foundry apps validate` and deploy accept it.
 
 ### Minimal Scope Principle
 
@@ -265,6 +262,7 @@ See [references/security-examples.md](references/security-examples.md) for mock 
 
 | Task | Reference |
 |------|-----------|
+| Which `auth.scopes` entries validate accepts, and which Foundry adds itself | [references/scope-allowlist.md](references/scope-allowlist.md) |
 | Sanitization, command injection prevention, secure templates | [references/security-examples.md](references/security-examples.md) |
 | CI/CD security pipeline (GitHub Actions) | [references/security-examples.md](references/security-examples.md) |
 | Mock data validation | [references/security-examples.md](references/security-examples.md) |

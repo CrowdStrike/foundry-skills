@@ -751,12 +751,19 @@ class TestLiveAppLessons:
         assert '--scope "devices:read"' not in content, "CLI 2.1.2 has no --scope flag"
         assert 'analyst access" --no-prompt' in content, "roles create needs --no-prompt too"
         assert "major version" in content
-        assert "rejects some valid scope names" in content
+        assert "rejects some allowlisted scopes" in content
         assert "`humio-auth-proxy:read`" in content
+        assert "deploy accept it" not in content, \
+            "validate rejects hand-added scopes that aren't on the allowlist"
+
+    def test_unlisted_scope_error_and_allowlist_linked(self):
+        content = _read_skill(self.SECURITY)
+        assert "scopes are not allowed in foundry app" in content
+        assert "references/scope-allowlist.md" in content
 
     def test_manifest_hand_edit_exceptions_agree(self):
         workflow = _read_skill(self.WORKFLOW)
-        assert "`auth.scopes` names `scopes add` rejects" in workflow
+        assert "allowlisted `auth.scopes` names that `scopes add` rejects" in workflow
         assert "renaming a deployed KB" in workflow
         with open(os.path.join(_ROOT, "AGENTS.md")) as f:
             agents_md = f.read()
@@ -1177,3 +1184,61 @@ class TestAppAudit:
             emitted = set(re.findall(r'self\.add\(\s*"([a-z-]+)"', f.read())) - {"no-manifest"}
         documented = set(re.findall(r"^\| `([a-z-]+)` \|", _read_skill(self.SKILL), re.M))
         assert emitted == documented
+
+
+# ── Scope allowlist (security-patterns) ─────────────────────────────────────
+
+
+class TestScopeAllowlist:
+    """Every scope the skills tell an agent to declare must pass validate."""
+
+    ALLOWLIST = "skills/security-patterns/references/scope-allowlist.md"
+    SCOPE = re.compile(r"`([a-z][a-z0-9-]+:(?:read|write))`|^\s*-\s+\"?([a-z][a-z0-9-]+:(?:read|write))\"?\s*(?:#|$)", re.M)
+    # Names the skills mention only to say they are wrong.
+    NOT_DECLARED = {"hosts:read"}
+
+    def _allowlist_section(self, heading):
+        content = _read_skill(self.ALLOWLIST)
+        section = content.split(f"## {heading}", 1)[1].split("\n## ", 1)[0]
+        return section
+
+    def _allowed(self):
+        rows = re.findall(r"^\| `([a-z0-9-]+)` \| ([a-z, ]+) \|$", self._allowlist_section("Allowed scopes"), re.M)
+        return {f"{name}:{op.strip()}" for name, ops in rows for op in ops.split(",")}
+
+    def _artifact(self):
+        return set(re.findall(r"`([a-z0-9-]+:(?:read|write))`", self._allowlist_section("Artifact scopes Foundry adds itself")))
+
+    def _skill_files(self):
+        for base, _, files in os.walk(os.path.join(_ROOT, "skills")):
+            for name in files:
+                if name.endswith(".md"):
+                    yield os.path.join(base, name)
+        yield os.path.join(_ROOT, "AGENTS.md")
+
+    def test_allowlist_count_matches_heading(self):
+        heading = re.search(r"^## Allowed scopes \((\d+)\)$", _read_skill(self.ALLOWLIST), re.M)
+        assert heading, "the heading states the count so a partial paste is caught"
+        assert len(self._allowed()) == int(heading.group(1))
+
+    def test_artifact_scopes_kept_apart_from_allowlist(self):
+        artifact = self._artifact()
+        assert {"custom-storage:read", "workflow:write", "real-time-response-app:write"} <= artifact
+        assert not artifact & self._allowed(), "the server allowlist doesn't include artifact scopes"
+
+    def test_rejected_scope_absent_from_allowlist(self):
+        assert "content-update:read" not in self._allowed(), "validate rejects it; the allowlisted name is content-update-policies:read"
+        assert "content-update-policies:read" in self._allowed()
+
+    def test_every_scope_named_in_skills_validates(self):
+        known = self._allowed() | self._artifact() | self.NOT_DECLARED
+        unknown = {}
+        for path in self._skill_files():
+            if path.endswith("scope-allowlist.md"):
+                continue
+            with open(path, encoding="utf-8") as f:
+                for match in self.SCOPE.finditer(f.read()):
+                    scope = match.group(1) or match.group(2)
+                    if scope not in known:
+                        unknown.setdefault(scope, os.path.relpath(path, _ROOT))
+        assert not unknown, f"not on the scope allowlist, so validate rejects them: {unknown}"
