@@ -83,6 +83,15 @@ class TestNGSIEMQueryRecipe:
         assert 'started.get("body")' not in content, \
             "start_search renames body -> resources on success"
 
+    def test_content_update_policies_real_method_names(self):
+        """An eval agent called the nonexistent query_combined_policies; FalconPy names it query_policies_combined."""
+        row = next(line for line in _read_skill(self.SKILL).splitlines()
+                   if line.startswith("| `ContentUpdatePolicies`"))
+        assert "`query_policies_combined`" in row
+        assert "`query_policy_members_combined`" in row
+        assert "(not `query_combined_policies`)" in row, "name the wrong method agents guess"
+        assert "`content-update-policies:read`" in row
+
     def test_blog_reference_included(self):
         """Must link to the Tech Hub blog post as reference."""
         content = _read_skill(self.SKILL)
