@@ -12,7 +12,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 
 ### Fixed
 
-- **`ContentUpdatePolicies` methods** — `functions-falcon-api`'s scope table lists `query_policies_combined` and `query_policy_members_combined` with `content-update-policies:read`, and names `query_combined_policies` as the method that doesn't exist. An agent that guessed it built a function that failed on every call.
+- **Guessed FalconPy method names** — an agent called `ContentUpdatePolicies.query_combined_policies()`, which doesn't exist (the method is `query_policies_combined`). The app passed validate, but every call would fail with `AttributeError`. `functions-falcon-api` now says to check a method exists with `dir()` before calling it.
 
 ## [1.7.1] - 2026-11-10
 

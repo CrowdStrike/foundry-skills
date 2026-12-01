@@ -370,11 +370,13 @@ curl -X POST http://localhost:8081 -H 'Content-Type: application/json' \
 
 ## OAuth Scopes for manifest.yml
 
-Every FalconPy service class call requires the correct OAuth scope(s) declared in your manifest's `auth.scopes` array. Without them the function gets a 403 at runtime; `foundry apps validate` doesn't catch it.
+Every FalconPy service class call needs its OAuth scope(s) in `auth.scopes`. Without them the function gets a 403 at runtime; `foundry apps validate` doesn't catch it.
 
 > **⚠️ Scope names don't always match class names.** `Hosts` needs `devices:read`, not `hosts:read`. Use this table, or `security-patterns`' allowlist; don't guess.
 
-> **Built-in capabilities don't need scopes.** API integrations, collections, and workflows work without declaring their scopes when used through Foundry's built-in SDK patterns (`falcon.apiIntegration()`, `CustomStorage()` for app collections, etc.). Only declare scopes when calling Falcon platform APIs directly via FalconPy service classes.
+> **Check a method exists before calling it.** A guessed name passes validate, then fails with `AttributeError` (`ContentUpdatePolicies` has `query_policies_combined`, not `query_combined_policies`): `python3 -c "import falconpy; print(dir(falconpy.ContentUpdatePolicies))"`.
+
+> **Built-in capabilities don't need scopes.** API integrations, collections, and workflows work without them through Foundry's SDK patterns (`falcon.apiIntegration()`, `CustomStorage()` for app collections). Declare scopes only for other FalconPy service classes.
 
 ### Scope Reference
 
@@ -394,7 +396,6 @@ Each row is verified against a sample app's manifest, a live CID, or the API swa
 | `HostGroup` | `query_host_groups`, `get_host_groups` | `host-group:read`, `host-group:write` | foundry-sample-category-blocking |
 | `Agents`, `Spans`, `AgentInvocation`, `AgentVersions`, `Models` | AgentWorks | `charlotte-ai-agent-definition:read`, `:write` | Endpoints verified on EU-1 |
 | `CaseManagement` | `query_case_ids`, `get_cases` / `update_case_fields` | `cases:read` / `cases:write` | API swagger |
-| `ContentUpdatePolicies` | `query_policies_combined`, `query_policy_members_combined` (not `query_combined_policies`) | `content-update-policies:read` | FalconPy 1.6.6 |
 | `RealTimeResponse` | `batch_init_sessions`, `batch_command` / `batch_active_responder_command` (incl. `runscript`) | `real-time-response:read` / `:write` | API swagger |
 | `RealTimeResponseAdmin` | `batch_admin_command` (`put`, `run`) | `real-time-response-admin:write` | API swagger |
 
