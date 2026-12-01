@@ -8,11 +8,16 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 
 ### Added
 
+- **Workflows outside the app** — an app can only start its own workflows: a Falcon Fusion workflow built in the console returns `404` `no workflow artifact found` (also reported as `no app artifacts found of type SYSTEM_WORKFLOW`) from foundry-js and from FalconPy `Workflows.execute`, by name or by definition ID. `ui-development`, `debugging-workflows`, and `functions-falcon-api` say so and point to moving the workflow into the app. `workflows-development` shows the single-CID alternative, calling it as an `on_demand_workflow` step, and says it locks the outside workflow against delete and replace while the app uses it, and that `async: true` returns without the child's output.
 - **Gating individual function handlers** — `security-patterns` says a role on a handler's `permissions` is enforced by the gateway: a user without it gets `403` `not authorized to run the capability` before the function runs, from the page or a direct gateway call. An app can stay open to everyone and gate only its write handlers, while gating the home page hides **Open app** in the App Catalog from users without the role. Gated collections block the page's reads and writes, but workflows get past handler gates because they run as the app. A handler can read the caller's grants from `request.context["foundry"]["permissions"]`, which workflow calls don't include.
 
 ### Changed
 
 - **Scope allowlist** — `foundry apps validate` and deploy now reject any `auth.scopes` entry that isn't on the Falcon Foundry scope allowlist (`scopes are not allowed in foundry app`). `security-patterns` lists the 185 allowed scopes and the artifact scopes Foundry adds itself (`custom-storage`, `workflow`, `foundry-pages`, and so on), and says to add a scope by hand only when it's on the allowlist but CLI 2.1.2's `foundry auth scopes add` rejects it (later CLI versions check the server's allowlist). It no longer says validate accepts any scope added by hand.
+
+### Fixed
+
+- **Orphaned app agents can't be deleted by hand** — `ai-agents-development` said to delete an agent orphaned by `foundry agents delete` in the AgentWorks console. While the app exists the orphan stays app-owned: the console has no Delete, **Disable agent** returns `400`, and the AgentWorks API returns `400` code `1012` "Foundry app attribution mismatch". The skill now says so, notes that removing the whole `ai` block orphans agents the same way, and gives the real options: leave the orphan, ask CrowdStrike support, or `foundry apps delete`. `manifest-schema.md` notes that app ownership outlives the manifest entry.
 
 ## [1.7.1] - 2026-11-10
 

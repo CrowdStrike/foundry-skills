@@ -342,6 +342,18 @@ class TestAIAgentsSkill:
         assert 'model: ""' in content
         assert "platform default" in content.lower()
 
+    def test_orphaned_agent_cannot_be_deleted_by_hand(self):
+        """An agent orphaned by `agents delete` stays app-owned and can't be removed.
+
+        The skill once said to delete the orphan in the AgentWorks console. The
+        console has no Delete for it and the API rejects the call with code 1012.
+        """
+        skill = _read_skill(self.SKILL)
+        assert "remove the orphan by hand" not in skill
+        assert "Delete the orphan in the console" not in skill
+        assert "Foundry app attribution mismatch" in skill
+        assert "Foundry app attribution mismatch" in _read_skill(self.SCHEMA)
+
     def test_tools_reference_formats(self):
         """All three tools reference shapes, with exact operation casing."""
         content = _read_skill(self.SKILL)
@@ -1286,3 +1298,49 @@ class TestScopeAllowlist:
                     if scope not in known:
                         unknown.setdefault(scope, os.path.relpath(path, _ROOT))
         assert not unknown, f"not on the scope allowlist, so validate rejects them: {unknown}"
+
+
+# ── Workflows outside the app (live-tested on US-2) ─────────────────────────
+
+
+class TestOutsideWorkflows:
+    """An app can only start its own workflows; wrapping a console workflow has costs."""
+
+    FOUNDRY_JS = "skills/ui-development/references/foundry-js.md"
+    DEBUG = "skills/debugging-workflows/references/function-runtime-debugging.md"
+    FUNCTIONS = "skills/functions-falcon-api/references/advanced-patterns.md"
+    EXAMPLES = "skills/workflows-development/references/workflow-examples.md"
+    ERROR = "no workflow artifact found"
+
+    def test_every_entry_point_names_the_same_404(self):
+        for path in (self.FOUNDRY_JS, self.DEBUG, self.FUNCTIONS, self.EXAMPLES):
+            assert self.ERROR in _read_skill(path), path
+
+    def test_the_reported_wording_is_listed_where_users_search(self):
+        """Users report this 404 as SYSTEM_WORKFLOW; the debugging row must match either text."""
+        for path in (self.FOUNDRY_JS, self.DEBUG, self.FUNCTIONS):
+            assert "no app artifacts found of type SYSTEM_WORKFLOW" in _read_skill(path), path
+
+    def test_moving_into_the_app_is_the_first_fix(self):
+        for path in (self.FOUNDRY_JS, self.DEBUG, self.EXAMPLES):
+            content = _read_skill(path)
+            i = content.index(self.ERROR)
+            assert "into the app" in content[i:i + 600], path
+
+    def test_wrapper_states_both_costs(self):
+        content = _read_skill(self.EXAMPLES)
+        assert "The app works in that one CID only" in content
+        assert "in use by the following foundry/store workflow templates as an activity" in content, \
+            "the lock is the cost users hit when they try to update the console workflow"
+
+    def test_async_drops_the_child_output(self):
+        content = _read_skill(self.EXAMPLES)
+        assert "With `async: true` the step returns at once with only `execution_id`" in content
+        assert "its output never reaches the parent" in content
+        assert "output.<node>.<field>" in content
+
+    def test_example_uses_no_real_definition_id(self):
+        section = _read_skill(self.EXAMPLES).split("## Calling a Workflow That Lives Outside the App", 1)[1].split("\n## ", 1)[0]
+        assert "<definition-id>" in section
+        assert not re.search(r"\bid: [0-9a-f]{32}\b", section), "a copied ID only works in the CID it came from"
+        assert "from that output, not from this example" in section

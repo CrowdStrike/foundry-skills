@@ -86,6 +86,8 @@ async function executeWorkflow(falcon: FalconApi, name: string, input: Record<st
 
 The workflow name must match exactly; names are unique per CID. Each activity's output is in the `resources[0].activities` array; find one by its `node_id`.
 
+**`name` only finds the app's own workflows.** A workflow built in the Falcon Fusion console, outside the app, returns `404` `no workflow artifact found` even though it's released and the name matches. The same 404 has also been reported as `no app artifacts found of type SYSTEM_WORKFLOW`. A function calling FalconPy `Workflows.execute` gets the same `404`, by name or by definition ID. Move the workflow into the app (`foundry workflows create --spec`), or, for an app that stays in one CID, call it from an app workflow (see `workflows-development`'s `references/workflow-examples.md`).
+
 ## LogScale Operations
 
 The SDK types `logscale.write` with a second `properties` argument and marks its shape as unsettled; the foundryjs-demo sample calls it with the event alone, as below.
