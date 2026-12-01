@@ -4,6 +4,12 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/), and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Fixed
+
+- **Orphaned app agents can't be deleted by hand** — `ai-agents-development` said to delete an agent orphaned by `foundry agents delete` in the AgentWorks console. While the app exists the orphan stays app-owned: the console has no Delete, **Disable agent** returns `400`, and the AgentWorks API returns `400` code `1012` "Foundry app attribution mismatch". The skill now says so, notes that removing the whole `ai` block orphans agents the same way, and gives the real options: leave the orphan, ask CrowdStrike support, or `foundry apps delete`. `manifest-schema.md` notes that app ownership outlives the manifest entry.
+
 ## [1.7.1] - 2026-11-10
 
 ### Added
