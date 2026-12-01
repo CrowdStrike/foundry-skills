@@ -8,7 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 
 ### Added
 
-- **Gating individual function handlers** — `security-patterns` says a role on a handler's `permissions` is enforced by the gateway: a user without it gets `403` `not authorized to run the capability` before the function runs, from the page or a direct gateway call. An app can stay open to everyone and gate only its write handlers, while gating the home page hides **Open app** in the App Catalog from users without the role.
+- **Gating individual function handlers** — `security-patterns` says a role on a handler's `permissions` is enforced by the gateway: a user without it gets `403` `not authorized to run the capability` before the function runs, from the page or a direct gateway call. An app can stay open to everyone and gate only its write handlers, while gating the home page hides **Open app** in the App Catalog from users without the role. Gated collections block the page's reads and writes, but workflows get past handler gates because they run as the app. A handler can read the caller's grants from `request.context["foundry"]["permissions"]`, which workflow calls don't include.
 
 ### Changed
 

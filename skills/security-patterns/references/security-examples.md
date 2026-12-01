@@ -159,7 +159,7 @@ if __name__ == "__main__":
 
 ## Role-Based Collection Access
 
-Don't build role checks into function code. Gate the handler and the collection with `permissions` and assign the role in the console: the gateway rejects a call to a gated handler with `403` before the function runs; see the RBAC section of the parent skill and the full manifest example at the end of this file. To narrow what a handler returns, filter server-side with FQL on `x-cs-indexable` fields:
+Gate the handler and the collection with `permissions` and assign the role in the console: the gateway rejects a call to a gated handler with `403` before the function runs, and a gated collection rejects the page's reads and writes. A handler that needs to vary its output by role can read `request.context.get("foundry", {}).get("permissions", {})`; workflow calls don't include it; see the RBAC section of the parent skill and the full manifest example at the end of this file. To narrow what a handler returns, filter server-side with FQL on `x-cs-indexable` fields:
 
 ```python
 from falconpy import CustomStorage

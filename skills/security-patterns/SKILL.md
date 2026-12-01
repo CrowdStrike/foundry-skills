@@ -58,7 +58,7 @@ foundry auth roles create --name "Analyst" --permissions "myapp:access" --descri
 
 That makes a second role carrying already-created permission keys; it does NOT create a new permission. Use it only when you deliberately want a role separate from the one `permissions create` already made — never to "add" the role from step 1.
 
-**3. Artifact gates** — pass `--permissions "myapp:access"` to `collections create`, `functions create`, `ui pages create`, `ui extensions create`, or `ui navigation add` (CLI 2.1.2), or add the permission **key** to the `permissions:` list the CLI already wrote on an existing artifact ([docs](https://docs.crowdstrike.com/access?ft:originId=w88f0d03)). Edit only that list; leave the generated `path`, `entrypoint`, and `ref` values alone. The page gate is what blocks access; a gate on the navigation link only hides the menu entry (Foundry checks roles on pages, not links), so set both:
+**3. Artifact gates** — pass `--permissions "myapp:access"` to `collections create`, `functions create`, `ui pages create`, `ui extensions create`, or `ui navigation add` (CLI 2.1.2), or add the permission **key** to the `permissions:` list the CLI already wrote on an existing artifact ([docs](https://docs.crowdstrike.com/access?ft:originId=w88f0d03)). Edit only that list; leave the generated `path`, `entrypoint`, and `ref` values alone. The page gate is what blocks access; a gate on the navigation link only affects the menu, and a user without the role can still open the page by URL (Foundry checks roles on pages, not links), so set both:
 
 ```yaml
 ui:
@@ -80,7 +80,11 @@ collections:
     permissions: [ "myapp:access" ]
 ```
 
-**Gate a function per handler.** Put the key in a handler's `permissions:` list (`functions[].handlers[].permissions`). The gateway checks it before the function runs: a user without the role gets HTTP `403` `not authorized to run the capability` and no execution starts, whether the page calls the handler or someone sends the same request to `/faas-gateway/entities/execution/v1` themselves. So an app can stay open to everyone and gate only its write handlers: leave the page and navigation link without permissions, gate the handlers that create or change things, and have the page catch the `403` and say which role is needed. Gating the home page instead hides **Open app** in the App Catalog from every user without the role.
+**Gate a function per handler.** Put the key in a handler's `permissions:` list (`functions[].handlers[].permissions`). The gateway checks it before the function runs: a user without the role gets HTTP `403` `not authorized to run the capability` and no execution starts, whether the page calls the handler or someone sends the same request to `/faas-gateway/entities/execution/v1` themselves. So an app can stay open to everyone and gate only its write handlers: leave the page and navigation link without permissions, gate the handlers that create or change things, and have the page catch the `403` and say which role is needed. Gating the home page instead hides **Open app** in the App Catalog from every user without the role. A gated collection blocks the page's own reads and writes the same way (`403` `user not authorized to access the requested capability`).
+
+**Workflows get past handler gates.** When a Falcon Fusion workflow calls a gated handler, the handler runs even if the user who started the workflow lacks the role. Workflow runs execute under the app's identity, not the user's. If a write must stay role-only, don't expose its handler as a workflow action.
+
+**A handler can read the caller's grants** from `request.context["foundry"]["permissions"]`, a map of permission key to `true`/`false`, when the call comes from the page or the gateway. Calls from a workflow carry workflow metadata in `request.context` and no `foundry` key, so treat a missing key as no grant. Use it to vary what one handler returns. The gate itself is still the handler's `permissions` list.
 
 `foundry apps validate --no-prompt` is a free syntax check before deploying. A full end-to-end manifest example is in [references/security-examples.md](references/security-examples.md).
 

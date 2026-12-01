@@ -773,6 +773,22 @@ class TestLiveAppLessons:
         assert "has no roles field" not in examples, \
             "the gateway enforces handler roles, so this isn't why function code skips role checks"
 
+    def test_workflows_bypass_handler_gates(self):
+        content = _read_skill(self.SECURITY)
+        assert "Workflows get past handler gates" in content
+        assert "don't expose its handler as a workflow action" in content
+
+    def test_handler_reads_grants_and_handles_workflow_calls(self):
+        content = _read_skill(self.SECURITY)
+        assert 'request.context["foundry"]["permissions"]' in content
+        assert "treat a missing key as no grant" in content, \
+            "workflow calls carry no foundry key, so a KeyError or a default of true would be wrong"
+        examples = _read_skill("skills/security-patterns/references/security-examples.md")
+        assert 'request.context.get("foundry", {}).get("permissions", {})' in examples
+
+    def test_collection_gate_blocks_page_access(self):
+        assert "user not authorized to access the requested capability" in _read_skill(self.SECURITY)
+
     def test_manifest_hand_edit_exceptions_agree(self):
         workflow = _read_skill(self.WORKFLOW)
         assert "allowlisted `auth.scopes` names that `scopes add` rejects" in workflow
