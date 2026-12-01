@@ -395,18 +395,14 @@ Look up its inputs, outputs, and version from the app directory with `foundry wo
 
 ```yaml
 actions:
-    run_console_workflow:
-        id: <definition-id>                      # from actions view; CID-specific
+    RunExternal:
+        id: <definition-id>                  # from actions view; CID-specific
+        version_constraint: ~0               # from actions view
         properties:
-            label: "${data['label']}"
-            count: 7
-            async: false
-        version_constraint: ~0                   # semantic_version 0.0.2 for this one
-        next:
-            - use_child_output
+            url: ${data['url']}              # one property per trigger parameter
 ```
 
-With `async: false` (the default) the step waits for the child, and the child's outputs come back keyed by node: `${data['run_console_workflow.output.echo.output_stdout']}`. With `async: true` the step returns at once with only `execution_id`; the child still runs to completion, but its output never reaches the parent.
+With `async: false` (the default) the step waits for the child, and each of the child's `output_fields` comes back under the child's own node name: `${data['RunExternal.output.<node>.<field>']}`, where `<node>` is a node in the outside workflow, not one of yours. With `async: true` the step returns at once with only `execution_id`; the child still runs to completion, but its output never reaches the parent.
 
 ## Version Constraint Example
 
