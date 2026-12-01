@@ -384,6 +384,30 @@ actions:
 output_fields: []
 ```
 
+## Calling a Workflow That Lives Outside the App
+
+An app can't start a console-built workflow directly (`404` `no workflow artifact found`); move it into the app with `foundry workflows create --spec` whenever you can. When the app only ever runs in one CID, an app workflow can call it as a step instead: every released on-demand workflow is an action in the `on_demand_workflow` namespace, and its `id` is its definition ID. Two costs come with it:
+
+- **The app works in that one CID only.** The definition ID belongs to that CID, so the app breaks on any other install.
+- **The outside workflow is locked.** While the app uses it, it can't be deleted or replaced (`definition '<id>' in use by the following foundry/store workflow templates as an activity`). Uninstall the app first.
+
+Look up its inputs, outputs, and version from the app directory with `foundry workflows actions view --name "<workflow name>" --no-prompt`. Each trigger parameter is an input and keeps its type, plus `async`. Outputs are `execution_id`, `summary`, and `output.<node>.<field>` for each of the child's `output_fields`. Take `version_constraint` from that output, not from this example:
+
+```yaml
+actions:
+    run_console_workflow:
+        id: <definition-id>                      # from actions view; CID-specific
+        properties:
+            label: "${data['label']}"
+            count: 7
+            async: false
+        version_constraint: ~0                   # semantic_version 0.0.2 for this one
+        next:
+            - use_child_output
+```
+
+With `async: false` (the default) the step waits for the child, and the child's outputs come back keyed by node: `${data['run_console_workflow.output.echo.output_stdout']}`. With `async: true` the step returns at once with only `execution_id`; the child still runs to completion, but its output never reaches the parent.
+
 ## Version Constraint Example
 
 `~N` is the major version of the activity's `semantic_version`: `~0` when it has none (functions, API integrations) or a `0.x` one (Contain device), `~1` for `1.x` (most platform actions):
