@@ -7,6 +7,8 @@ No network or credentials needed; tests read skill files directly.
 
 import os
 import re
+import sys
+import types
 
 import yaml
 
@@ -1352,3 +1354,94 @@ class TestOutsideWorkflows:
         assert "<definition-id>" in section
         assert not re.search(r"\bid: [0-9a-f]{32}\b", section), "a copied ID only works in the CID it came from"
         assert "from that output, not from this example" in section
+
+
+# ── Falcon cases from a function (live-tested on US-2) ──────────────────────
+
+
+class TestCaseManagementReference:
+    """Case notes go in comments, and both FalconPy paths in the example must work."""
+
+    REF = "skills/functions-falcon-api/references/case-management.md"
+    SKILL = "skills/functions-falcon-api/SKILL.md"
+
+    def _comment_example(self):
+        content = _read_skill(self.REF)
+        section = content.split("## Add a note as a case comment", 1)[1].split("\n## ", 1)[0]
+        return re.search(r"```python\n(.*?)```", section, re.S).group(1)
+
+    def _run_example(self, cases_cls):
+        calls = []
+
+        class Uber:
+            def command(self, *args, **kwargs):
+                calls.append(("uber", args, kwargs))
+                return {"status_code": 200, "body": {"resources": [{"id": "c1"}]}}
+
+        falconpy = types.ModuleType("falconpy")
+        falconpy.APIHarnessV2 = Uber
+        falconpy.CaseManagement = lambda: cases_cls(calls)
+        namespace = {"case_id": "case-1", "note": "triage done"}
+        saved = sys.modules.get("falconpy")
+        sys.modules["falconpy"] = falconpy
+        try:
+            exec(compile(self._comment_example(), "case-management.md", "exec"), namespace)  # pylint: disable=exec-used
+        finally:
+            if saved is None:
+                del sys.modules["falconpy"]
+            else:
+                sys.modules["falconpy"] = saved
+        return calls, namespace
+
+    def test_example_uses_service_class_on_falconpy_1_6_8(self):
+        class Cases168:
+            def __init__(self, calls):
+                self.calls = calls
+
+            def create_case_comment(self, **kwargs):
+                self.calls.append(("service", (), kwargs))
+                return {"status_code": 200, "body": {"resources": [{"id": "c1"}]}}
+
+        calls, _ = self._run_example(Cases168)
+        assert calls == [("service", (), {"case_id": "case-1", "text": "triage done"})]
+
+    def test_example_falls_back_to_uber_override_before_1_6_8(self):
+        class Cases167:
+            def __init__(self, calls):
+                pass
+
+        calls, _ = self._run_example(Cases167)
+        assert len(calls) == 1 and calls[0][0] == "uber"
+        kwargs = calls[0][2]
+        assert kwargs["override"] == "POST,/cases/entities/case-comments/v1", \
+            "FalconPy before 1.6.8 has no operation ID for this endpoint, so only override reaches it"
+        assert kwargs["body"] == {"case_id": "case-1", "text": "triage done"}
+
+    def test_example_surfaces_errors_on_failure(self):
+        class Failing:
+            def __init__(self, calls):
+                pass
+
+            def create_case_comment(self, **kwargs):
+                return {"status_code": 403, "body": {"errors": [{"code": 403, "message": "app is not installed"}]}}
+
+        _, namespace = self._run_example(Failing)
+        assert namespace["errors"] == [{"code": 403, "message": "app is not installed"}]
+
+    def test_version_conflict_and_description_overwrite_documented(self):
+        content = _read_skill(self.REF)
+        assert "`409` `Conflict`" in content
+        assert "expected_version=case[\"version\"]" in content
+        assert "Don't append it to the case `description`" in content, \
+            "every eval trial appended notes to the description, which loses concurrent notes"
+        assert "Don't retry with no `expected_version`" in content
+
+    def test_uber_path_requires_declared_scope(self):
+        content = _read_skill(self.REF)
+        assert "`cases:write` must be in `auth.scopes`" in content, \
+            "Foundry adds no scopes for APIHarnessV2 calls"
+
+    def test_skill_routes_case_work_to_the_reference(self):
+        skill = _read_skill(self.SKILL)
+        assert skill.count("(references/case-management.md)") == 2, \
+            "both the reading guide and the scope table should point to it"
