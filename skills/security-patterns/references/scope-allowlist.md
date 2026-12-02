@@ -6,7 +6,7 @@ Falcon Foundry accepts an `auth.scopes` entry only when it is on the platform's 
 Invalid Auth - scopes are not allowed in foundry app: content-update:read. Remove them from auth.scopes in manifest.yml
 ```
 
-Prefer `foundry auth scopes list --no-prompt` (CLI 2.1.3+) over this snapshot. It prints one scope per line, using a local cache if available. With `--json`, each scope has an `available` flag and an `is_system_scope` flag, plus a display name when known. The command needs Falcon credentials but no app directory.
+Prefer `foundry auth scopes list --json --no-prompt` (CLI 2.1.3+) over this snapshot. Each entry has `scope`, `name` (the display name, left out when there isn't one), `available` (`false` when the CID lacks the subscription for that scope), and `is_system_scope` (`true` when Foundry adds the scope for an artifact). Without `--json` it prints one scope per line. It uses a local cache when it has one, and needs Falcon credentials but no app directory.
 
 The list below is what the App builder's **Authorization** page returned on 2026-12-01, and what `auth scopes list` returned on 2026-12-02. It was identical on US-1, on a US-2 developer CID, and on a US-2 CID with many more subscriptions, so it doesn't vary with SKUs. CrowdStrike adds scopes to it over time. When a scope you need is missing, open the app's **Authorization** page in App builder and check **Edit app scopes**, which shows the current list. To ask for a scope that isn't on it, contact your CrowdStrike representative or open a Support Portal case.
 
@@ -14,7 +14,7 @@ Being on the list doesn't mean the CID can use the scope. If the CLI has no enti
 
 ## Artifact scopes Foundry adds itself
 
-These scopes aren't on the allowlist, but validate accepts them, and `auth scopes list --json` marks them `"is_system_scope": true`. Foundry adds them when the app has the matching artifact, so leave them out of `auth.scopes`.
+These scopes aren't on the allowlist, but validate accepts them, and `auth scopes list --json` marks them `"is_system_scope": true`. Foundry adds them when the app has the matching artifact, so leave them out of `auth.scopes`. Listing one there is harmless, so don't remove one an existing manifest already declares.
 
 | Scope | Added when the app has |
 |---|---|
