@@ -19,7 +19,7 @@ metadata:
 >
 > **CRITICAL: add `--no-prompt` to every command that accepts it** — without it, interactive prompts cause `Error: EOF`. The `create`, `validate`, `deploy`, `release`, and `delete` commands all accept it (`apps delete` also needs `--force-delete`). These reject it and fail with `unknown flag`: `foundry version`, `apps list`, `apps list-deployments`, and `ui extensions list-sockets`. Verify with `foundry <command> --help`. When a command fails, MUST NOT fall back to `mkdir` — fix the command and retry.
 >
-> **CRITICAL: All `foundry` app commands MUST run from the app root directory** (where `manifest.yml` lives). The CLI resolves manifest paths relative to `os.Getwd()`, not relative to the manifest's location. Running `foundry apps validate`, `foundry apps deploy`, or `foundry ui run` from a subdirectory (e.g., `ui/extensions/my-ext/`) causes doubled paths and misleading "file not found" errors. Commands that work from anywhere: `foundry version`, `foundry profile *`, `foundry apps list`.
+> **CRITICAL: All `foundry` app commands MUST run from the app root directory** (where `manifest.yml` lives). The CLI resolves manifest paths from the current directory, so running `foundry apps validate`, `foundry apps deploy`, or `foundry ui run` from a subdirectory (e.g., `ui/extensions/my-ext/`) causes doubled paths and misleading "file not found" errors. Commands that work from anywhere: `foundry version`, `foundry profile *`, `foundry apps list`.
 
 This skill coordinates the full Falcon Foundry app lifecycle — from parsing requirements through scaffolding, implementation, and deployment. It delegates capability-specific work to sub-skills that know the platform details.
 
@@ -123,7 +123,7 @@ For other decisions, prefer reasonable defaults: use React for UI, download publ
 ### Step 3: CLI Prerequisite Check
 
 ```bash
-foundry version          # Verify CLI installed
+foundry version          # Need 2.1.3+; if older, offer: brew upgrade crowdstrike/foundry-cli/foundry
 foundry profile list     # First line shows the active profile
 foundry apps list        # Check existing apps (avoid name collisions)
 ```
@@ -231,7 +231,7 @@ With an existing `manifest.yml`, edit files; use the CLI only for:
 
 - **MUST NOT edit `manifest.yml`** except as listed below or to rename the app after a confirmed `app name already exists` collision. Restore lost deploy-written IDs instead of regenerating them. The CLI sets `path`, `entrypoint`, scopes, and IDs correctly; manual edits cause double-path errors and wasted deploy cycles.
 - **The first (cold) deploy writes the provisioned `app_id` + page/function/workflow/agent IDs back into `manifest.yml` — COMMIT those.** They identify your app on that cloud; without them the next deploy fails with `an app with the provided name already exists`. The e2e-sample `git checkout manifest.yml` step (see `references/advanced-patterns.md` → Testing an Existing App Locally) is the OPPOSITE: it's for throwaway CI runs of public `foundry-sample-*` repos with blanked IDs. For an app you own, keep the written-back IDs.
-- **Narrow exceptions:** `ai.agents[].model` and `.tools` (see `ai-agents-development`), adding allowlisted `auth.scopes` names that `scopes add` rejects (CLI 2.1.2 only), removing declined or invalid scopes (see `security-patterns`), renaming a deployed KB (see `knowledge-bases.md`), and RBAC `permissions:` keys. Set agent `exposure` with `--expose-*` flags at creation.
+- **Narrow exceptions:** `ai.agents[].model` and `.tools` (see `ai-agents-development`), adding allowlisted `auth.scopes` names on a CLI older than 2.1.3, removing declined or invalid scopes (see `security-patterns`), renaming a deployed KB (see `knowledge-bases.md`), and RBAC `permissions:` keys. Set agent `exposure` with `--expose-*` flags at creation.
 - **MUST NOT edit vite.config.js** — the React blueprint is turnkey. Do not change `base`, `root`, or `noAttr()`. Just edit React/JS component code and deploy.
 - OAuth scopes are auto-managed for CLI-created artifacts — MUST NOT manually add `api-integrations:read`
 - Use `npx @redocly/cli lint` for OpenAPI validation (not Python/Ruby YAML parsers)

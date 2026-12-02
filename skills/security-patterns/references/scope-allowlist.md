@@ -6,7 +6,7 @@ Falcon Foundry accepts an `auth.scopes` entry only when it is on the platform's 
 Invalid Auth - scopes are not allowed in foundry app: content-update:read. Remove them from auth.scopes in manifest.yml
 ```
 
-With CLI 2.1.3 or later, prefer `foundry auth scopes list --no-prompt` over this snapshot. It prints one scope per line, using a local cache if available. With `--json`, each scope has an `available` flag and an `is_system_scope` flag, plus a display name when known. The command needs Falcon credentials but no app directory.
+Prefer `foundry auth scopes list --no-prompt` (CLI 2.1.3+) over this snapshot. It prints one scope per line, using a local cache if available. With `--json`, each scope has an `available` flag and an `is_system_scope` flag, plus a display name when known. The command needs Falcon credentials but no app directory.
 
 The list below is what the App builder's **Authorization** page returned on 2026-12-01, and what `auth scopes list` returned on 2026-12-02. It was identical on US-1, on a US-2 developer CID, and on a US-2 CID with many more subscriptions, so it doesn't vary with SKUs. CrowdStrike adds scopes to it over time. When a scope you need is missing, open the app's **Authorization** page in App builder and check **Edit app scopes**, which shows the current list. To ask for a scope that isn't on it, contact your CrowdStrike representative or open a Support Portal case.
 
@@ -33,7 +33,7 @@ The exception is a function that uses the FalconPy Uber class (`APIHarnessV2`). 
 
 ## `scopes add` and the allowlist
 
-CLI 2.1.3 and later check `scopes add` against the server's allowlist or its cached copy. With a list available, the command accepts allowlisted and artifact scopes and rejects the rest with `scope "<scope>" is not a valid scope`. If fetching fails and there's no cached list, `scopes add` can write unchecked scopes to the manifest. Run `foundry apps validate --no-prompt` after adding scopes, even if `scopes add` succeeds.
+`scopes add` checks the server's allowlist or its cached copy. With a list available, the command accepts allowlisted and artifact scopes and rejects the rest with `scope "<scope>" is not a valid scope`. If fetching fails and there's no cached list, `scopes add` can write unchecked scopes to the manifest. Run `foundry apps validate --no-prompt` after adding scopes, even if `scopes add` succeeds.
 
 When entitlement data shows the CID isn't subscribed, `scopes add --no-prompt` adds the scope but warns:
 
@@ -43,7 +43,7 @@ When entitlement data shows the CID isn't subscribed, `scopes add --no-prompt` a
 
 When the warning appears, stop and tell the user before deploying. If they decline the scope, remove just that entry from `auth.scopes` in `manifest.yml`. If they're getting the subscription, keep it and wait for confirmation before deploying.
 
-CLI 2.1.2's `scopes add` checks names against its own list of 148 scopes, not the server's allowlist. It rejects 43 allowlisted scopes, including `cases:read`, `humio-auth-proxy:read`, and `ngsiem-persisted-aggregations:read`. When it rejects a scope that is in the table below, add the scope to `auth.scopes` in `manifest.yml` by hand. `foundry apps validate` and deploy accept it. When the scope isn't in the table, adding it by hand won't help: validate rejects it. Upgrading to 2.1.3 removes the need for these hand edits.
+CLI 2.1.2 and older check a built-in list instead and reject some allowlisted scopes, such as `cases:read`. Upgrade the CLI; if the user can't, add an allowlisted scope to `auth.scopes` by hand. Validate rejects any scope that isn't in the table below, however it was added.
 
 ## Allowed scopes (185)
 

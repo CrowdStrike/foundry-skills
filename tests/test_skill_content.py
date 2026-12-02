@@ -773,8 +773,8 @@ class TestLiveAppLessons:
         assert '--scope "devices:read"' not in content, "CLI 2.1.2 has no --scope flag"
         assert 'analyst access" --no-prompt' in content, "roles create needs --no-prompt too"
         assert "major version" in content
-        assert "rejects some allowlisted scopes" in content
-        assert "`humio-auth-proxy:read`" in content
+        assert "rejects allowlisted scopes such as `cases:read` and `humio-auth-proxy:read`" in content, \
+            "users on 2.1.2 still need to know why scopes add fails"
         assert "deploy accept it" not in content, \
             "validate rejects hand-added scopes that aren't on the allowlist"
 
@@ -813,7 +813,7 @@ class TestLiveAppLessons:
 
     def test_manifest_hand_edit_exceptions_agree(self):
         workflow = _read_skill(self.WORKFLOW)
-        assert "allowlisted `auth.scopes` names that `scopes add` rejects" in workflow
+        assert "adding allowlisted `auth.scopes` names on a CLI older than 2.1.3" in workflow
         assert "renaming a deployed KB" in workflow
         with open(os.path.join(_ROOT, "AGENTS.md")) as f:
             agents_md = f.read()
@@ -1341,12 +1341,22 @@ class TestCli213Scopes:
         line = next(l for l in _read_skill(self.WORKFLOW).splitlines() if "These reject it and fail with `unknown flag`" in l)
         assert "auth scopes list" not in line, "2.1.3's auth scopes list accepts --no-prompt"
 
-    def test_hand_edit_workaround_limited_to_2_1_2(self):
+    def test_older_cli_upgrades_before_hand_editing(self):
         content = _read_skill(self.SECURITY)
-        assert "With 2.1.2, add those to `auth.scopes` in `manifest.yml` by hand" in content
+        bullet = next(l for l in content.splitlines() if l.startswith("- **On CLI 2.1.2 or older"))
+        assert bullet.index("upgrade") < bullet.index("by hand"), "upgrading is the first answer; a hand edit is the fallback"
+        assert "If the user can't upgrade" in bullet
         assert 'scope "<scope>" is not a valid scope' in content, "2.1.3's rejection must not send agents to a hand edit"
-        workflow = _read_skill(self.WORKFLOW)
-        assert "`scopes add` rejects (CLI 2.1.2 only" in workflow
+
+    def test_prerequisite_check_names_the_minimum_cli(self):
+        line = next(l for l in _read_skill(self.WORKFLOW).splitlines() if l.startswith("foundry version "))
+        assert "2.1.3" in line and "brew upgrade" in line, \
+            "without hooks this is the only place an agent learns the minimum and the upgrade command"
+
+    def test_minimum_matches_the_session_start_hook(self):
+        with open(os.path.join(_ROOT, "hooks", "foundry-session-start.sh"), encoding="utf-8") as f:
+            hook_min = re.search(r'^MINIMUM_VERSION="([0-9.]+)"', f.read(), re.M).group(1)
+        assert f"Need {hook_min}+" in _read_skill(self.WORKFLOW)
 
     def test_scope_removal_is_a_listed_manifest_exception_everywhere(self):
         """security-patterns tells agents to remove a declined scope by hand; the MUST NOT rule must allow it."""
