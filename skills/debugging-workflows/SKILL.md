@@ -255,6 +255,7 @@ The CI environment has no `~/.config/foundry/configuration.yml`. Set environment
 | API calls return 403 | Insufficient OAuth scopes | Review manifest oauth section |
 | Deploy fails silently | Tenant missing required module (SKU) | Verify tenant has Falcon module for scopes |
 | Deployment `Failed`, CLI gives no reason | `apps logs` names the artifact, not the cause | `foundry apps logs --deployment-id <id> --level error`, then App manager > app > "Show errors (N)" |
+| Scope, path, or entrypoint error | Allowlist or 2.1.3 checks | [references/manifest-validation-errors.md](references/manifest-validation-errors.md) |
 | `deployment is currently in progress` from `validate` | A deploy is still running | Poll `foundry apps list-deployments` until it settles, then retry |
 | Local server won't start | Port conflicts | Free the port by stopping the process holding it (`lsof -i :<port>`); `ui run` and `functions run` have no port flag |
 | Auth works locally, fails in CI | No config file in CI | Set `FOUNDRY_API_CLIENT_ID` env vars |

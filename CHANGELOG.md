@@ -13,6 +13,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 
 ### Changed
 
+- **Foundry CLI 2.1.3 scopes** — `security-patterns` covers the new `foundry auth scopes list --json --no-prompt`, the limits of its subscription flags, and why to validate after `scopes add` succeeds. Adding an allowlisted scope no longer needs the 2.1.2 hand-edit workaround; a declined scope can still be removed from the manifest. `debugging-workflows` covers scope errors and the new duplicate-path and UI entrypoint checks.
 - **Scope allowlist** — `foundry apps validate` and deploy now reject any `auth.scopes` entry that isn't on the Falcon Foundry scope allowlist (`scopes are not allowed in foundry app`). `security-patterns` lists the 185 allowed scopes and the artifact scopes Foundry adds itself (`custom-storage`, `workflow`, `foundry-pages`, and so on), and says to add a scope by hand only when it's on the allowlist but CLI 2.1.2's `foundry auth scopes add` rejects it (later CLI versions check the server's allowlist). It no longer says validate accepts any scope added by hand.
 
 ### Fixed
