@@ -1,29 +1,23 @@
 # Falcon cases from a function
 
-Verified on 2026-12-02 against a live US-2 CID, from a released and installed app's function (FalconPy 1.6.7) and from a direct API client. Both need `cases:read` and `cases:write` in `auth.scopes`. CLI 2.1.2's `foundry auth scopes add` rejects both names, so add them to `manifest.yml` by hand there; CLI 2.1.3 accepts them.
+Verified on 2026-12-02 against a live US-2 CID, from a released and installed app's function and from a direct API client. Declare `cases:read` and `cases:write` with `foundry auth scopes add --scopes "cases:read,cases:write" --no-prompt`.
 
 ## Add a note as a case comment
 
 A note belongs in a case comment, `POST /cases/entities/case-comments/v1` with `case_id` and `text`. Don't append it to the case `description`: that replaces the whole field, and two writers at once lose a note.
 
-FalconPy 1.6.8 adds `CaseManagement.create_case_comment`. Earlier versions have no method for this endpoint, so call it through the Uber class with `override`. FalconPy has no operation ID for it before 1.6.8, and `command("entities_case_comments_post_v1", ...)` returns `418 Invalid API operation`. `crowdstrike-falconpy` stays unpinned, so a function gets whichever version is newest when it deploys. Check for the method instead of assuming a version:
+Use `CaseManagement.create_case_comment`, added in FalconPy 1.6.8. `crowdstrike-falconpy` stays unpinned in `requirements.txt`, so a deployed function installs the latest release and has it.
 
 ```python
-from falconpy import APIHarnessV2, CaseManagement
+from falconpy import CaseManagement
 
 cases = CaseManagement()
-if hasattr(cases, "create_case_comment"):  # FalconPy 1.6.8+
-    resp = cases.create_case_comment(case_id=case_id, text=note)
-else:
-    resp = APIHarnessV2().command(
-        override="POST,/cases/entities/case-comments/v1",
-        body={"case_id": case_id, "text": note},
-    )
+resp = cases.create_case_comment(case_id=case_id, text=note)
 if resp["status_code"] != 200:
     errors = resp["body"].get("errors") or []
 ```
 
-The Uber class path is why `cases:write` must be in `auth.scopes`: Foundry adds scopes for service class imports but not for `APIHarnessV2` calls (see `security-patterns`' `references/scope-allowlist.md`). The comment comes back in `resources` with its `id`. Optional fields: `entity_id` to attach it to an alert or host on the case, `thread_id` to reply to a top-level comment, and `text_type` (`text` by default, or `markdown`).
+The comment comes back in `resources` with its `id`. Optional fields: `entity_id` to attach it to an alert or host on the case, `thread_id` to reply to a top-level comment, and `text_type` (`text` by default, or `markdown`).
 
 ## Update case fields without overwriting a concurrent change
 

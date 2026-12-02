@@ -1360,7 +1360,7 @@ class TestOutsideWorkflows:
 
 
 class TestCaseManagementReference:
-    """Case notes go in comments, and both FalconPy paths in the example must work."""
+    """Case notes go in comments, and the example must call FalconPy the way it really works."""
 
     REF = "skills/functions-falcon-api/references/case-management.md"
     SKILL = "skills/functions-falcon-api/SKILL.md"
@@ -1370,17 +1370,16 @@ class TestCaseManagementReference:
         section = content.split("## Add a note as a case comment", 1)[1].split("\n## ", 1)[0]
         return re.search(r"```python\n(.*?)```", section, re.S).group(1)
 
-    def _run_example(self, cases_cls):
+    def _run_example(self, response):
         calls = []
 
-        class Uber:
-            def command(self, *args, **kwargs):
-                calls.append(("uber", args, kwargs))
-                return {"status_code": 200, "body": {"resources": [{"id": "c1"}]}}
+        class Cases:
+            def create_case_comment(self, **kwargs):
+                calls.append(kwargs)
+                return response
 
         falconpy = types.ModuleType("falconpy")
-        falconpy.APIHarnessV2 = Uber
-        falconpy.CaseManagement = lambda: cases_cls(calls)
+        falconpy.CaseManagement = Cases
         namespace = {"case_id": "case-1", "note": "triage done"}
         saved = sys.modules.get("falconpy")
         sys.modules["falconpy"] = falconpy
@@ -1393,40 +1392,21 @@ class TestCaseManagementReference:
                 sys.modules["falconpy"] = saved
         return calls, namespace
 
-    def test_example_uses_service_class_on_falconpy_1_6_8(self):
-        class Cases168:
-            def __init__(self, calls):
-                self.calls = calls
-
-            def create_case_comment(self, **kwargs):
-                self.calls.append(("service", (), kwargs))
-                return {"status_code": 200, "body": {"resources": [{"id": "c1"}]}}
-
-        calls, _ = self._run_example(Cases168)
-        assert calls == [("service", (), {"case_id": "case-1", "text": "triage done"})]
-
-    def test_example_falls_back_to_uber_override_before_1_6_8(self):
-        class Cases167:
-            def __init__(self, calls):
-                pass
-
-        calls, _ = self._run_example(Cases167)
-        assert len(calls) == 1 and calls[0][0] == "uber"
-        kwargs = calls[0][2]
-        assert kwargs["override"] == "POST,/cases/entities/case-comments/v1", \
-            "FalconPy before 1.6.8 has no operation ID for this endpoint, so only override reaches it"
-        assert kwargs["body"] == {"case_id": "case-1", "text": "triage done"}
+    def test_example_posts_the_note_as_a_comment(self):
+        calls, namespace = self._run_example({"status_code": 200, "body": {"resources": [{"id": "c1"}]}})
+        assert calls == [{"case_id": "case-1", "text": "triage done"}]
+        assert "errors" not in namespace, "a successful call has no errors to report"
 
     def test_example_surfaces_errors_on_failure(self):
-        class Failing:
-            def __init__(self, calls):
-                pass
-
-            def create_case_comment(self, **kwargs):
-                return {"status_code": 403, "body": {"errors": [{"code": 403, "message": "app is not installed"}]}}
-
-        _, namespace = self._run_example(Failing)
+        _, namespace = self._run_example(
+            {"status_code": 403, "body": {"errors": [{"code": 403, "message": "app is not installed"}]}})
         assert namespace["errors"] == [{"code": 403, "message": "app is not installed"}]
+
+    def test_example_method_matches_falconpy_1_6_8(self):
+        """The method name and keywords come from FalconPy 1.6.8's create_case_comment."""
+        example = self._comment_example()
+        assert "cases.create_case_comment(case_id=case_id, text=note)" in example
+        assert "APIHarnessV2" not in example, "1.6.8 has a service class method; the Uber fallback is gone"
 
     def test_version_conflict_and_description_overwrite_documented(self):
         content = _read_skill(self.REF)
@@ -1436,10 +1416,8 @@ class TestCaseManagementReference:
             "every eval trial appended notes to the description, which loses concurrent notes"
         assert "Don't retry with no `expected_version`" in content
 
-    def test_uber_path_requires_declared_scope(self):
-        content = _read_skill(self.REF)
-        assert "`cases:write` must be in `auth.scopes`" in content, \
-            "Foundry adds no scopes for APIHarnessV2 calls"
+    def test_scopes_declared_with_scopes_add(self):
+        assert 'foundry auth scopes add --scopes "cases:read,cases:write" --no-prompt' in _read_skill(self.REF)
 
     def test_skill_routes_case_work_to_the_reference(self):
         skill = _read_skill(self.SKILL)
