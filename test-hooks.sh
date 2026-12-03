@@ -1245,6 +1245,26 @@ JSON=$(jq -n '{hook_event_name: "PreToolUse", tool_name: "Bash", tool_input: {co
 OUTPUT=$(run_hook "$GUARD" "$JSON")
 assert_contains "$OUTPUT" "Manual creation" "6.8  echo > manifest.yml → advisory"
 
+# 6.8a — manifest.yml as a write target (cp, printf >, tee, nested path) → advisory
+for cmd in "cp /tmp/x.yml manifest.yml" "printf 'name: x' > manifest.yml" "echo x | tee manifest.yml" \
+           "mkdir my-app && touch my-app/manifest.yml" "mkdir -p ./workflows"; do
+  cleanup
+  JSON=$(jq -n --arg c "$cmd" '{hook_event_name: "PreToolUse", tool_name: "Bash", tool_input: {command: $c}}')
+  OUTPUT=$(run_hook "$GUARD" "$JSON")
+  assert_contains "$OUTPUT" "Manual creation" "6.8a ${cmd} → advisory"
+done
+
+# 6.8b — reading manifest.yml, or names that only look like app structure → pass
+for cmd in "cat manifest.yml > /tmp/manifest.yml.bak" "cp manifest.yml /tmp/backup.yml" \
+           "mkdir -p .github/workflows" "mkdir -p src/components/ui" \
+           "python3 -c 'import os; os.system(\"mkdir functions\")'" \
+           "git commit -m \"touch manifest.yml later\""; do
+  cleanup
+  JSON=$(jq -n --arg c "$cmd" '{hook_event_name: "PreToolUse", tool_name: "Bash", tool_input: {command: $c}}')
+  OUTPUT=$(run_hook "$GUARD" "$JSON")
+  assert_empty "$OUTPUT" "6.8b ${cmd} → pass"
+done
+
 # 6.9 — normal bash command → no output
 cleanup
 JSON=$(jq -n '{hook_event_name: "PreToolUse", tool_name: "Bash", tool_input: {command: "ls -la"}}')

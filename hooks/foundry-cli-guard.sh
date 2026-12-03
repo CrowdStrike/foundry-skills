@@ -28,6 +28,8 @@ set -euo pipefail
 
 # shellcheck disable=SC1091
 source "$(dirname "${BASH_SOURCE[0]}")/host-output.sh"
+# shellcheck disable=SC1091
+source "$(dirname "${BASH_SOURCE[0]}")/manual-structure.sh"
 
 INPUT=$(cat)
 
@@ -196,21 +198,11 @@ if [ -n "$SOCKET_VAL" ]; then
   done
 fi
 
-# Check for forbidden manual directory/file creation
-FORBIDDEN_PATTERNS=(
-  'mkdir[^;&|]*\b(api-integrations|workflows|functions|collections|ui|agents|knowledge-bases|knowledge_bases)\b'
-  'touch.*manifest\.yml'
-  'mkdir.*\bapp\b.*&&.*touch.*manifest'
-  'echo.*>.*manifest\.yml'
-  'cat.*>.*manifest\.yml'
-)
-
-for pattern in "${FORBIDDEN_PATTERNS[@]}"; do
-  if echo "$COMMAND" | grep -qE "$pattern"; then
-    add_advisory "Manual creation of Foundry app structure detected. Use the Foundry CLI instead — it generates manifest.yml with correct schema version, app ID, and auth context. Run: foundry apps create --name \"app-name\" --no-prompt"
-    break
-  fi
-done
+# Check for app structure made by hand: mkdir of an app directory at the app
+# root, or a write to manifest.yml (see manual-structure.sh).
+if [ -n "$(printf '%s' "$COMMAND" | manual_structure)" ]; then
+  add_advisory "Manual creation of Foundry app structure detected. Use the Foundry CLI instead — it generates manifest.yml with correct schema version, app ID, and auth context. Run: foundry apps create --name \"app-name\" --no-prompt"
+fi
 
 # Check for Foundry resource commands — remind Claude to confirm the target with the user.
 # Covers creation (wrong name means a wasted deploy) and AI artifact deletion (removes
