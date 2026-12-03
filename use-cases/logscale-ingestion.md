@@ -67,9 +67,8 @@ auth:
 
 ### Query from UI extension (foundry-js)
 
-The foundry-js 0.22.0 types require `name` or `id` in `logscale.query()`, but its README example passes neither, as below.
+`logscale.query()` takes an object with a `name` or an `id`, as the foundry-js 0.22.0 types require. The `name` below is a placeholder for the name your app uses for the query.
 
-<!-- snippet-check: skip -->
 ```javascript
 import FalconApi from '@crowdstrike/foundry-js';
 const falcon = new FalconApi();
@@ -77,6 +76,7 @@ await falcon.connect();
 
 // Query app repository (default)
 const appResult = await falcon.logscale.query({
+  name: 'app-repository-query',
   search_query: "*",
   start: "1h",
   end: "now"
@@ -84,6 +84,7 @@ const appResult = await falcon.logscale.query({
 
 // Query search-all (Falcon telemetry)
 const telemetryResult = await falcon.logscale.query({
+  name: 'telemetry-query',
   search_query: '#event_simpleName=ProcessRollup2',
   start: '1h',
   end: 'now',
