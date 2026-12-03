@@ -54,7 +54,7 @@ BANNED = [
     (r"logscale\.get_search_status\(", "FoundryLogScale has no get_search_status; poll get_search_results(job_status_only=True)"),
     (r"execute_command_proxy\([^)]*\brequest=\{", "execute_command_proxy ignores request=; pass the full body="),
     (r"def handler\(request, config\)", "the FDK entry point is @func.handler with func.run()"),
-    (r"idp-graph:", "no such scope; Identity Protection GraphQL is identity-graphql:write"),
+    (r"idp-graph:", "Identity Protection GraphQL uses identity-graphql:write"),
     # Falcon Fusion SOAR
     (r"\binvokeFunction\b|\bactivity: (read|write)Collection\b|`(read|write)Collection`", "workflows call functions.<name>.<handler> and collections.<name>.<op>"),
     (r"b3305a8e09d3430b9cd4e2fc1dfa73f3", "a node-key suffix; Put and run file is a29b38809708ffc5fb18a03676520b1a"),
