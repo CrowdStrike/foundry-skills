@@ -36,8 +36,8 @@ class TestNGSIEMQueryRecipe:
         assert "Class Disambiguation" in content
         assert "ingest_data" in content, "must name FoundryLogScale's ingestion method"
 
-    def test_foundry_logscale_search_methods_not_denied(self):
-        """FalconPy's FoundryLogScale has execute and execute_dynamic, so don't say it can't search."""
+    def test_foundry_logscale_search_methods_listed(self):
+        """FalconPy's FoundryLogScale has execute and execute_dynamic; the class note lists them."""
         content = _read_skill(self.SKILL)
         assert "does NOT have the search methods" not in content
         assert "`execute`" in content and "execute_dynamic" in content
