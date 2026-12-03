@@ -15,6 +15,7 @@ AI coding assistant skills for building [CrowdStrike Falcon Foundry](https://www
 - **CrowdStrike Account**: With Falcon Foundry access
 - **Authentication**: Run `foundry login` to authenticate
 - **AI Coding Assistant**: Claude Code, Codex, Copilot CLI, Cursor, Antigravity CLI, or any tool that supports loading reference documentation
+- **Python 3.11+**: The plugin installs its Python dependencies (FalconPy, PyYAML) into a venv at `~/.cache/claude-code-foundry/venv` on first use. Behind a package mirror, set `PIP_INDEX_URL` and run `scripts/setup-python-venv.sh`.
 
 ### Install
 

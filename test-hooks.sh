@@ -577,7 +577,7 @@ EOF
 OUTPUT=$(run_spec_hook "${TEST_SPEC_PREFIX}-3-10.yaml")
 assert_empty "$OUTPUT" "3.10 no expose_to_workflow → ALLOW"
 
-# 3.10b — adapter dependency failure → BLOCK with install instructions
+# 3.10b — adapter crashes on a missing module → BLOCK with setup instructions
 cleanup
 cat > "${TEST_SPEC_PREFIX}-3-10b.json" <<'EOF'
 {"openapi":"3.0.0","info":{"title":"Test","version":"1.0"},"paths":{}}
@@ -592,7 +592,7 @@ chmod +x /tmp/foundry-test-fake-bin/python3
 OUTPUT=$(PATH="/tmp/foundry-test-fake-bin:$PATH" run_spec_hook "${TEST_SPEC_PREFIX}-3-10b.json")
 rm -rf /tmp/foundry-test-fake-bin
 assert_json_field "$OUTPUT" '.hookSpecificOutput.permissionDecision' "deny" "3.10b adapter dependency failure → BLOCK"
-assert_contains "$OUTPUT" "python3 -m pip install -r" "3.10b dependency failure includes install command"
+assert_contains "$OUTPUT" "setup-python-venv.sh" "3.10b dependency failure points to the venv setup script"
 
 # 3.10c — Swagger 2.0 JSON → BLOCK and point at the adapter, original spec untouched
 cleanup
@@ -908,6 +908,67 @@ EOF
 OUTPUT=$(run_spec_hook "${TEST_SPEC_PREFIX}-3-20.yaml")
 assert_contains "$OUTPUT" "automatically fixed" "3.20 duplicate \$ref params → auto-fixed"
 assert_contains "$OUTPUT" "Removed duplicate param" "3.20 reports \$ref dedup"
+
+# ---------- Section 3a: PreToolUse — Spec adaptation without PyYAML ----------
+#
+# A fresh install's python3 has no PyYAML. From #86 (Aug 2026) the hook blocked
+# every YAML spec on such machines. These tests run the hook with a fake HOME
+# (no managed venv) and a python3 that can't import yaml, then with a fake
+# managed venv, so the result doesn't depend on the machine running them.
+
+printf "\n${BOLD}Section 3a: PreToolUse — Spec adaptation without PyYAML${RESET}\n\n"
+
+NOYAML_HOME=$(mktemp -d)
+NOYAML_BIN=$(mktemp -d)
+REAL_PY=$(command -v python3)
+# A python3 that behaves like one without PyYAML: importing yaml raises ImportError.
+cat > "$NOYAML_BIN/python3" <<PYEOF
+#!/usr/bin/env bash
+exec "$REAL_PY" -c 'import sys, runpy; sys.modules["yaml"] = None; sys.argv = sys.argv[1:]; runpy.run_path(sys.argv[0], run_name="__main__")' "\$@"
+PYEOF
+chmod +x "$NOYAML_BIN/python3"
+
+cat > "${TEST_SPEC_PREFIX}-3a.yaml" <<'EOF'
+openapi: "3.0.0"
+info:
+  title: Test
+  version: "1.0"
+servers:
+  - url: "{domain}"
+    variables:
+      domain:
+        default: "example.com"
+        description: "API domain"
+paths: {}
+EOF
+
+# 3a.1 — no venv, python3 without PyYAML → advisory, not a block. The adapter can't
+# read the spec at all, so its other checks (flat expose_to_workflow, 3.8) don't run
+# either; the advisory says the spec went in unchecked. With the managed venv (3a.2)
+# every check runs.
+OUTPUT=$(HOME="$NOYAML_HOME" PATH="$NOYAML_BIN:$PATH" run_spec_hook "${TEST_SPEC_PREFIX}-3a.yaml")
+assert_not_contains "$OUTPUT" "BLOCKED" "3a.1 missing PyYAML does not block the import"
+assert_contains "$OUTPUT" "isn't installed" "3a.1 says the spec wasn't checked because PyYAML is missing"
+assert_contains "$OUTPUT" "setup-python-venv.sh" "3a.1 points to the venv setup script"
+
+# 3a.2 — managed venv present → the hook adapts the spec with the venv's Python.
+# The test runner's python3 has PyYAML (CI installs it), so a venv that inherits
+# its site-packages stands in for the bootstrapped one.
+mkdir -p "$NOYAML_HOME/.cache/claude-code-foundry"
+"$REAL_PY" -m venv --system-site-packages "$NOYAML_HOME/.cache/claude-code-foundry/venv"
+OUTPUT=$(HOME="$NOYAML_HOME" PATH="$NOYAML_BIN:$PATH" run_spec_hook "${TEST_SPEC_PREFIX}-3a.yaml")
+assert_contains "$OUTPUT" "Removed default" "3a.2 uses the managed venv's Python even when python3 lacks PyYAML"
+
+# 3a.3 — a real adaptation failure still blocks (not swallowed as a PyYAML problem)
+rm -f "$NOYAML_HOME/.cache/claude-code-foundry/venv/bin/python3"
+# A venv python that fails for another reason, to check that isn't treated as missing PyYAML.
+printf '#!/usr/bin/env bash\necho "ERROR: could not parse spec" >&2\nexit 1\n' > "$NOYAML_HOME/.cache/claude-code-foundry/venv/bin/python3"
+chmod +x "$NOYAML_HOME/.cache/claude-code-foundry/venv/bin/python3"
+OUTPUT=$(HOME="$NOYAML_HOME" PATH="$NOYAML_BIN:$PATH" run_spec_hook "${TEST_SPEC_PREFIX}-3a.yaml")
+assert_contains "$OUTPUT" "BLOCKED: OpenAPI adaptation failed" "3a.3 other adaptation failures still block"
+assert_not_contains "$OUTPUT" "pip install -r" "3a.3 recovery no longer suggests a bare pip install (fails under PEP 668)"
+
+rm -rf "$NOYAML_HOME" "$NOYAML_BIN" "${TEST_SPEC_PREFIX}-3a.yaml"
 
 # ---------- Section 3b: PreToolUse — Hand-Written OpenAPI Spec Detection ----------
 
