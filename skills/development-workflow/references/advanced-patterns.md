@@ -53,29 +53,7 @@ Use CLI scaffolding commands to generate artifacts. The CLI creates directories,
 
 ## Manifest Coordination Patterns
 
-**Manifest-First Development (MANDATORY):**
-1. Define all capabilities in manifest.yml BEFORE implementation
-2. Specify permissions, routes, and dependencies upfront
-3. Validate manifest before starting capability development
-4. Update manifest immediately when adding capabilities
-
-**Schema-Driven Coordination:**
-- Collections define data contracts for all capabilities
-- Functions reference collection schemas in TypeScript/Go types
-- UI components use generated types from schemas
-- Workflows access collections through validated operations
-
-**Permission Coordination:**
-- UI extensions declare required Falcon API scopes
-- Functions request minimal necessary permissions
-- Workflows inherit permissions from component capabilities
-- RTR scripts specify endpoint access requirements
-
-**Dependency Resolution:**
-- Collections MUST exist before functions that use them
-- Functions MUST exist before workflows that call them
-- UI MUST exist before workflows that display results
-- API integrations MUST exist before capabilities that consume them
+The CLI writes `manifest.yml`: each `create` command adds its capability, and deploy writes the IDs back. Follow **Manifest Coordination** in `SKILL.md` for the few fields to edit by hand. Create capabilities in the Step 5 order, so each one exists before the capability that uses it: collections before the functions that read them, functions before the workflows that call them, knowledge bases before agents, and API integrations before anything that calls them.
 
 **Continuous Validation:**
 - Use `npx @redocly/cli lint` to validate OpenAPI specs — do NOT use Python, Ruby, or other language-specific YAML parsers
@@ -92,8 +70,7 @@ Use CLI scaffolding commands to generate artifacts. The CLI creates directories,
 - Verify manifest.yml exists: `ls manifest.yml`
 
 **Foundry Profile State:** CLI authentication and environment
-- Check current profile: `foundry profile list`
-- Check active profile: `foundry profile list`
+- Check profiles: `foundry profile list --no-prompt` (the first line is the active one)
 - Switch if needed: `foundry profile activate --name <profile-name>`
 
 **Development Server State:** UI serving for local development
@@ -104,7 +81,6 @@ Use CLI scaffolding commands to generate artifacts. The CLI creates directories,
 
 **Build State:** Asset compilation and deployment readiness
 - Track dependency changes: monitor `package.json` / `go.mod` modifications
-- Rebuild on schema changes: collections affect TypeScript types
 
 ## App Lifecycle Operations
 

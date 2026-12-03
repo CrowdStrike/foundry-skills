@@ -167,7 +167,7 @@ foundry knowledge-bases delete --name "X" --no-prompt                       # De
 When building Falcon Foundry apps, take your time and do each step thoroughly. Quality is more important than speed. Specifically:
 
 - Do not skip validation steps (validate early after API integrations and collections with `foundry apps validate --no-prompt`)
-- Do not skip the Vite `noAttr()` fix for UI pages - a blank page wastes more time than the 30 seconds to add it
+- Leave the React blueprint's `vite.config.js` as scaffolded. It already includes `noAttr()`, which Foundry's sandboxed iframe needs
 - Read each sub-skill's Common Pitfalls section before implementing that capability
 - Verify CLI commands succeed before moving to the next step - do not chain multiple scaffolding commands blindly
 
