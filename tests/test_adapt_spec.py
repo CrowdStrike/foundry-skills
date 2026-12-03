@@ -770,12 +770,26 @@ def test_convert_detects_yaml_swagger(tmp_path, monkeypatch):
     assert out == out_expected
 
 
-def test_load_spec_yaml_without_pyyaml_exits(tmp_path, monkeypatch):
+def test_load_spec_yaml_without_pyyaml_exits_with_hook_marker(tmp_path, monkeypatch, capsys):
+    """The import hook matches "PyYAML required" to pass a spec through with an
+    advisory instead of blocking it, so the message is a contract with the hook."""
     p = tmp_path / "spec.yaml"
     p.write_text("openapi: 3.0.0\n", encoding="utf-8")
     monkeypatch.setattr(spec, "HAS_YAML", False)
-    with __import__("pytest").raises(SystemExit):
+    with __import__("pytest").raises(SystemExit) as exc:
         spec.load_spec(str(p))
+    assert exc.value.code == 1
+    err = capsys.readouterr().err
+    assert "PyYAML required" in err
+    assert "scripts/python.sh" in err, "point at the managed-venv wrapper, not a bare pip install"
+
+
+def test_load_spec_json_without_pyyaml_still_loads(tmp_path, monkeypatch):
+    p = tmp_path / "spec.json"
+    p.write_text('{"openapi": "3.0.0", "paths": {}}', encoding="utf-8")
+    monkeypatch.setattr(spec, "HAS_YAML", False)
+    loaded, fmt = spec.load_spec(str(p))
+    assert (loaded, fmt) == ({"openapi": "3.0.0", "paths": {}}, "json")
 
 
 # ── main() ───────────────────────────────────────────────────────────────────

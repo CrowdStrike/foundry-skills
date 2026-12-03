@@ -12,7 +12,7 @@ set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 eval "$(sed -n -e '/^get_tokens() {/,/^}/p' -e '/^get_cost() {/,/^}/p' \
-  -e '/^list_reference_docs() {/,/^}/p' "$SCRIPT_DIR/test-skill.sh")"
+  -e '/^list_reference_docs() {/,/^}/p' -e '/^list_hook_blocks() {/,/^}/p' "$SCRIPT_DIR/test-skill.sh")"
 
 PASS=0
 FAIL=0
@@ -104,6 +104,40 @@ assert_eq "Read, Bash paths, and cd-relative names, each once" \
 NO_REFS_TOOLS="$TMP_DIR/norefs.tools"
 printf '%s\n' 'cd /p/skills/workflows-development && cat SKILL.md' 'foundry apps deploy --no-prompt' > "$NO_REFS_TOOLS"
 assert_eq "SKILL.md reads don't count as reference docs" "" "$(list_reference_docs "$TMP_DIR/nope.log" "$NO_REFS_TOOLS")"
+
+# ══════════════════════════════════════════════════════════════
+# list_hook_blocks
+# ══════════════════════════════════════════════════════════════
+printf "${BOLD}Hook blocks${RESET}\n"
+
+# The shape a real run logs when the OpenAPI hook denies a command: an error
+# tool_result whose string content carries the hook's reason.
+BLOCK_LOG="$TMP_DIR/block.log"
+{
+  printf '%s\n' '{"type":"user","message":{"content":[{"type":"tool_result","is_error":true,"content":"PreToolUse:Bash hook error: BLOCKED: OpenAPI adaptation failed:\nERROR: PyYAML required for YAML files."}]}}'
+  # A retry that hits the same block again
+  printf '%s\n' '{"type":"user","message":{"content":[{"type":"tool_result","is_error":true,"content":"PreToolUse:Bash hook error: BLOCKED: OpenAPI adaptation failed:\nERROR: PyYAML required for YAML files."}]}}'
+  # The array form of tool_result content, from a different hook
+  printf '%s\n' '{"type":"user","message":{"content":[{"type":"tool_result","is_error":true,"content":[{"type":"text","text":"PreToolUse:Bash hook error: BLOCKED: spec has structural issues that require manual fixes:"}]}]}}'
+} > "$BLOCK_LOG"
+assert_eq "each block counts, with its reason's first line" \
+  "OpenAPI adaptation failed:|OpenAPI adaptation failed:|spec has structural issues that require manual fixes:" \
+  "$(list_hook_blocks "$BLOCK_LOG" | paste -sd'|' -)"
+
+# Errors that aren't our hooks' denies, and a successful result that merely
+# mentions BLOCKED, don't count.
+NOT_BLOCK_LOG="$TMP_DIR/notblock.log"
+{
+  printf '%s\n' '{"type":"user","message":{"content":[{"type":"tool_result","is_error":true,"content":"Exit code 1\nError: flag --deployment-id is required"}]}}'
+  # A hook that errored without denying (another plugin's, or a crash) isn't one of our blocks
+  printf '%s\n' '{"type":"user","message":{"content":[{"type":"tool_result","is_error":true,"content":"PreToolUse:Bash hook error: jq: command not found"}]}}'
+  printf '%s\n' '{"type":"user","message":{"content":[{"type":"tool_result","is_error":false,"content":"grep found: hook error: BLOCKED: in a log file"}]}}'
+  printf '%s\n' '{"type":"assistant","message":{"content":[{"type":"text","text":"The hook error: BLOCKED: message means the spec failed."}]}}'
+  printf '%s\n' 'stderr line that is not JSON'
+} > "$NOT_BLOCK_LOG"
+assert_eq "other errors, successes, and assistant text don't count" "" "$(list_hook_blocks "$NOT_BLOCK_LOG")"
+
+assert_eq "a missing log has no blocks" "" "$(list_hook_blocks "$TMP_DIR/nope.log")"
 
 # ══════════════════════════════════════════════════════════════
 # Summary

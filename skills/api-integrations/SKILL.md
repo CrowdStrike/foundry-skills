@@ -71,19 +71,12 @@ For detailed download commands and structural fix patterns, see [references/spec
 ### 2. Adapt the spec for Foundry (MANDATORY)
 
 ```bash
-# <skill-dir> is this SKILL.md's directory. --dry-run previews the fixes without
-# saving them, though it still converts a Swagger 2.0 input to .openapi3.*.
-python3 <skill-dir>/scripts/adapt_spec_for_foundry.py /tmp/VendorApi.yaml
+# <skill-dir> is this SKILL.md's directory; <plugin-root> is two levels up. --dry-run
+# previews the fixes without saving them, though it still converts Swagger 2.0 to .openapi3.*.
+<plugin-root>/scripts/python.sh <skill-dir>/scripts/adapt_spec_for_foundry.py /tmp/VendorApi.yaml
 ```
 
-> **Dependencies:** The script requires `pyyaml`, and installing the plugin does not install Python packages. A bare `pip install` fails on Homebrew and system Pythons with `externally-managed-environment` (PEP 668), so set up a venv once in the checkout and run the script from it:
->
-> ```bash
-> SKILLS_REPO=/path/to/foundry-skills
-> python3 -m venv "$SKILLS_REPO/.venv"
-> "$SKILLS_REPO/.venv/bin/pip" install -r "$SKILLS_REPO/requirements.txt"
-> "$SKILLS_REPO/.venv/bin/python" "$SKILLS_REPO/skills/api-integrations/scripts/adapt_spec_for_foundry.py" /tmp/VendorApi.yaml
-> ```
+> **Dependencies:** `python.sh` runs the script in the plugin's managed venv (`~/.cache/claude-code-foundry/venv`, which has PyYAML) and builds it if it's missing; the import hook uses the same venv. Don't `pip install pyyaml` into a Homebrew or system Python, which fails with `externally-managed-environment` (PEP 668). Behind a package mirror, set `PIP_INDEX_URL` and run `<plugin-root>/scripts/setup-python-venv.sh`.
 
 The helper is bundled with this skill at `scripts/adapt_spec_for_foundry.py`. Resolve that path relative to this `SKILL.md`, not the app workspace.
 
