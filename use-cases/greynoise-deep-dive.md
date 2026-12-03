@@ -117,7 +117,7 @@ auth:
 ### Local testing via Docker
 
 ```bash
-foundry functions run  # starts Docker container on random port
+foundry functions run --no-prompt  # starts Docker container on random port
 
 curl --request POST --url http://localhost:<port>/ \
   --header 'content-type: application/json' \

@@ -89,15 +89,13 @@ missing_flag() {
 # Whichever advisory fires next prepends it; if none does, it is flushed at the end.
 PENDING_REMINDER=""
 
-# Check for Foundry CLI commands that need --no-prompt
-# Nearly all Foundry CLI commands support --no-prompt:
-#   apps create/validate/release/delete/logs, functions create, collections create,
-#   workflows create, api-integrations create, agents create/delete,
-#   knowledge-bases create/delete (alias: kb), ui pages create, ui extensions create,
-#   rtr-scripts create, profile create/delete
-#   functions exec (incl. exec list / exec status), functions logs, functions test
-if missing_flag 'foundry\s+apps\b.*\b(create|validate|release|delete|logs)\b|foundry\s+(functions|collections|workflows|api-integrations|rtr-scripts)\b.*\bcreate\b|foundry\s+(agents|knowledge-bases|kb)\b.*\b(create|delete)\b|foundry\s+functions\s+(exec|logs|test)\b|foundry\s+profile\b.*\b(create|delete)\b|foundry\s+ui\s+(pages|extensions)\b.*\bcreate\b' '--no-prompt'; then
-  emit_advisory "PreToolUse" "The command is missing --no-prompt. Foundry CLI commands (create/validate/release/delete, functions exec/logs/test) run non-interactively in coding assistants and will hang with Error: EOF without it. Add --no-prompt before retrying. Example: foundry apps create --name \"app-name\" --no-prompt"
+# Every Foundry CLI command needs --no-prompt except the five whose --help
+# doesn't list it (CLI 2.1.3): apps list, apps list-deployments,
+# ui extensions list-sockets, login, and version. Without it, a command that
+# finds a value missing prompts and fails with Error: EOF.
+NO_PROMPT_EXEMPT='foundry\s+(apps\s+(list|list-deployments)|ui\s+extensions\s+list-sockets|login|version)(\s|$)'
+if printf '%s\n' "$FOUNDRY_CMDS" | grep -E 'foundry\s+[a-z]' | grep -vE "$NO_PROMPT_EXEMPT" | grep -vqF -- '--no-prompt'; then
+  emit_advisory "PreToolUse" "The command is missing --no-prompt. Foundry CLI commands run non-interactively in coding assistants, and one that needs a value it wasn't given will prompt and fail with Error: EOF. Add --no-prompt to every Foundry command except apps list, apps list-deployments, ui extensions list-sockets, login, and version. Example: foundry apps create --name \"app-name\" --no-prompt"
   exit 0
 fi
 
@@ -196,18 +194,6 @@ if echo "$FOUNDRY_CMDS" | grep -qE 'foundry\s+ui\s+extensions\b.*\bcreate\b'; th
         exit 0
       fi
     done
-  fi
-fi
-
-# Check for foundry workflows actions/triggers view without --no-prompt
-# The CLI currently ignores --no-prompt for these commands (FOUNDRY-3049) and
-# always launches an interactive Select() prompt. Adding --no-prompt is still
-# correct (for when the bug is fixed), but the real workaround is
-# the workflow skill's bundled action_search.py, which queries the API directly.
-if echo "$FOUNDRY_CMDS" | grep -qE 'foundry\s+workflows\s+(actions|triggers)\s+view\b'; then
-  if missing_flag 'foundry\s+workflows\s+(actions|triggers)\s+view\b' '--no-prompt'; then
-    emit_advisory "PreToolUse" "The command is missing --no-prompt. The CLI currently ignores this flag for actions/triggers view (known bug), but add it anyway. If the command fails or hangs, use the bundled action_search.py from workflows-development instead — it queries the API directly and works in headless environments."
-    exit 0
   fi
 fi
 

@@ -124,7 +124,7 @@ For other decisions, prefer reasonable defaults: use React for UI, download publ
 
 ```bash
 foundry version          # Need 2.1.3+; if older, offer: brew upgrade crowdstrike/foundry-cli/foundry
-foundry profile list     # First line shows the active profile
+foundry profile list --no-prompt  # First line shows the active profile
 foundry apps list        # Check existing apps (avoid name collisions)
 ```
 

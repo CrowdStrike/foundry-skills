@@ -24,7 +24,7 @@ User wants to create a Python function that processes data, calls Falcon APIs vi
    ```
 3. **Add auth scopes** for any Falcon APIs the function calls:
    ```bash
-   foundry auth scopes add   # search for the scope you need
+   foundry auth scopes add --scopes "hosts:read" --no-prompt   # the scopes your Falcon API calls need
    ```
 4. **Implement the handler** in `functions/<name>/main.py` following the FDK pattern.
 5. **Test locally** before deploying:

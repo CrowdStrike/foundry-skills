@@ -50,7 +50,7 @@ foundry ui extensions create --name "My Extension" \
   --from-template React --sockets "activity.detections.details" --no-prompt
 
 # Local development
-foundry ui run
+foundry ui run --no-prompt
 
 # Deploy, release, install
 foundry apps deploy \

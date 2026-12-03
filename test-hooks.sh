@@ -1155,12 +1155,15 @@ JSON=$(jq -n '{hook_event_name: "PreToolUse", tool_name: "Bash", tool_input: {co
 OUTPUT=$(FOUNDRY_SKIP_NAME_CONFIRM=1 run_hook "$GUARD" "$JSON")
 assert_empty "$OUTPUT" "6.2  apps create with --no-prompt → pass"
 
-# 6.3 — foundry apps deploy (no --no-prompt needed) → no output
-# deploy works non-interactively when --change-type/--change-log are provided
+# 6.3 — foundry apps deploy takes --no-prompt like every other command
 cleanup
 JSON=$(jq -n '{hook_event_name: "PreToolUse", tool_name: "Bash", tool_input: {command: "foundry apps deploy --change-type Patch --change-log \"bugfix\""}}')
 OUTPUT=$(run_hook "$GUARD" "$JSON")
-assert_empty "$OUTPUT" "6.3  apps deploy → pass (no --no-prompt needed)"
+assert_contains "$OUTPUT" "missing --no-prompt" "6.3  apps deploy without --no-prompt → advisory"
+
+JSON=$(jq -n '{hook_event_name: "PreToolUse", tool_name: "Bash", tool_input: {command: "foundry apps deploy --change-type Patch --change-log \"bugfix\" --no-prompt"}}')
+OUTPUT=$(run_hook "$GUARD" "$JSON")
+assert_empty "$OUTPUT" "6.3  apps deploy with every flag → pass"
 
 # 6.3b — foundry apps deploy without --change-type → advisory
 cleanup
@@ -1174,11 +1177,30 @@ JSON=$(jq -n '{hook_event_name: "PreToolUse", tool_name: "Bash", tool_input: {co
 OUTPUT=$(run_hook "$GUARD" "$JSON")
 assert_contains "$OUTPUT" "missing --change-log" "6.3c apps deploy without --change-log → advisory"
 
-# 6.3d — bare foundry apps deploy (no flags at all) → advisory
+# 6.3d — apps deploy with only --no-prompt → --change-type advisory
 cleanup
-JSON=$(jq -n '{hook_event_name: "PreToolUse", tool_name: "Bash", tool_input: {command: "foundry apps deploy"}}')
+JSON=$(jq -n '{hook_event_name: "PreToolUse", tool_name: "Bash", tool_input: {command: "foundry apps deploy --no-prompt"}}')
 OUTPUT=$(run_hook "$GUARD" "$JSON")
-assert_contains "$OUTPUT" "missing --change-type" "6.3d bare apps deploy → advisory"
+assert_contains "$OUTPUT" "missing --change-type" "6.3d apps deploy without --change-type → advisory"
+
+# 6.3e — commands outside the old allow-list need --no-prompt too, and the
+# five whose --help doesn't list it are exempt
+for cmd in "foundry ui navigation add --name Home --path / --ref pages.home" \
+           "foundry auth scopes add --scopes hosts:read" \
+           "foundry workflows actions view --name \"Send email\"" \
+           "foundry rtr-scripts run --script-name x --hostname h"; do
+  cleanup
+  JSON=$(jq -n --arg c "$cmd" '{hook_event_name: "PreToolUse", tool_name: "Bash", tool_input: {command: $c}}')
+  OUTPUT=$(FOUNDRY_SKIP_NAME_CONFIRM=1 run_hook "$GUARD" "$JSON")
+  assert_contains "$OUTPUT" "missing --no-prompt" "6.3e ${cmd%% --*} without --no-prompt → advisory"
+done
+for cmd in "foundry apps list" "foundry apps list-deployments" "foundry ui extensions list-sockets" \
+           "foundry login" "foundry version"; do
+  cleanup
+  JSON=$(jq -n --arg c "$cmd" '{hook_event_name: "PreToolUse", tool_name: "Bash", tool_input: {command: $c}}')
+  OUTPUT=$(run_hook "$GUARD" "$JSON")
+  assert_empty "$OUTPUT" "6.3e ${cmd} (no --no-prompt flag) → pass"
+done
 
 # 6.4 — foundry ui pages create without --no-prompt → advisory
 cleanup
@@ -1613,7 +1635,7 @@ assert_empty "$OUTPUT" "8.4  FOUNDRY_SKIP_NAME_CONFIRM=1 → no advisory"
 
 # 8.5 — foundry apps deploy (no --name) → no confirmation
 cleanup
-JSON=$(jq -n '{hook_event_name: "PreToolUse", tool_name: "Bash", tool_input: {command: "foundry apps deploy --change-type Patch --change-log \"fix\""}}')
+JSON=$(jq -n '{hook_event_name: "PreToolUse", tool_name: "Bash", tool_input: {command: "foundry apps deploy --change-type Patch --change-log \"fix\" --no-prompt"}}')
 OUTPUT=$(run_hook "$GUARD" "$JSON")
 assert_empty "$OUTPUT" "8.5  apps deploy → no name confirmation"
 

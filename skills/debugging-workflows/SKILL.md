@@ -82,24 +82,14 @@ One exception to the 403 rule above: the Falcon Next-Gen SIEM queryjobs API also
 
 ### Function Testing
 
+Run a function locally with `foundry functions run --name my-function --no-prompt` (Docker, random port) or `go run main.go` / `python3 main.py` in its directory (port 8081). Both FDKs route on the `method` and `url` fields of a JSON envelope posted to the root URL, not on the HTTP path:
+
 ```bash
-# Via Foundry CLI with Docker (random ports, closest to production)
-foundry functions run --name my-function
-
-# Direct Go execution (port 8081, no Docker)
-cd functions/my-function && go run main.go
-
-# Direct Python execution (port 8081, no Docker)
-cd functions/my-function && python3 main.py
-
-# Both FDKs route on "url" and "method" inside a JSON envelope posted to the root URL,
-# not on the HTTP path, so wrap the payload in "body"
 curl -X POST http://localhost:8081 -H 'Content-Type: application/json' \
   -d '{"body":{"key":"value"},"method":"POST","url":"/api/process"}'
-
-# With configuration file (local only)
-CS_FN_CONFIG_PATH=./config.json python3 main.py
 ```
+
+The `functions-development` skill's `references/testing-patterns.md` has the other local options, including `CS_FN_CONFIG_PATH`.
 
 ### Function Execution & Log Retrieval (Deployed Functions)
 
@@ -115,10 +105,10 @@ foundry functions exec --handler my_handler '{"key": "value"}' --no-prompt
 foundry functions exec --handler my_handler --logs '{"payload": "data"}' --no-prompt
 
 # Check status of an async (202) execution
-foundry functions exec status <exec_id>
+foundry functions exec status <exec_id> --no-prompt
 
 # Retrieve logs for a past execution
-foundry functions logs <exec_id>
+foundry functions logs <exec_id> --no-prompt
 
 # List recent executions to find one to debug
 foundry functions exec list --function my-fn --no-prompt
@@ -163,8 +153,7 @@ When a released UI fix doesn't show, don't diagnose it from the running app alon
 
 ```bash
 foundry version         # Check CLI version
-foundry profile list    # Check available profiles
-foundry profile list  # The first line shows the active profile
+foundry profile list --no-prompt  # Profiles; the first line is the active one
 ```
 
 ### Step 2: Authentication
@@ -221,7 +210,7 @@ foundry profile create \
   --cid "<cid>" \
   --cloud-region "us-1" \
   --no-prompt
-foundry profile activate --name "ci-profile"
+foundry profile activate --name "ci-profile" --no-prompt
 ```
 
 **Option 3: Pre-populated config file** at `~/.config/foundry/configuration.yml`:
@@ -238,7 +227,7 @@ active_profile: ci-profile
 
 ### Command Hangs Waiting for Input
 
-Add `--no-prompt` to prevent interactive prompts. Nearly all commands support it: `apps create`, `apps validate`, `apps deploy`, `apps release`, `apps delete` (also needs `--force-delete`), `functions create`, `collections create`, `ui pages create`, `ui extensions create`, `rtr-scripts create`, `profile create`, `profile delete`, `workflows create`, and `api-integrations create`. Provide all required flags explicitly — run `foundry <command> --help` to identify them.
+Add `--no-prompt` to every command except `apps list`, `apps list-deployments`, `ui extensions list-sockets`, `login`, and `version`, which reject it (`apps delete` also needs `--force-delete`). Provide all required flags explicitly — run `foundry <command> --help` to identify them.
 
 ### Auth Works Locally but Fails in CI
 
