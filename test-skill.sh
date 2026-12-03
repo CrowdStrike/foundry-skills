@@ -76,6 +76,10 @@ ${RESULT_SCHEMA}
 Example:
 {\"app_name\":\"okta-users-run-RUN_NUMBER\",\"deploy_status\":\"SUCCESS\",\"deployment_id\":\"6b0f9a6c6ec841b8bcaffefc2b5a25aa\",\"spec_source\":\"DOWNLOADED\",\"capabilities\":[\"Okta API integration (listUsers shared with Falcon Fusion SOAR)\",\"On-demand workflow (list-okta-users)\",\"UI extension (okta-users on activity.detections.details)\"],\"errors\":\"NONE\"}"
 
+# Load no user, project, or local settings. Otherwise each trial inherits the developer's
+# CLAUDE.md, installed plugins, hooks, and MCP servers, and results depend on whose machine ran them.
+ISOLATED=(--setting-sources "")
+
 # Build --plugin-dir flags (empty array = no plugin loaded)
 if [ "$NO_PLUGIN" = "1" ]; then
   PLUGIN_DIR_FLAGS=()
@@ -177,7 +181,7 @@ find_app_dir() {
 # API health check: send a minimal request to verify connectivity before burning tokens
 check_api_health() {
   # Use claude with a trivial prompt — just check if it exits successfully
-  env -u CLAUDECODE claude --no-session-persistence -p "Reply with OK" \
+  env -u CLAUDECODE claude --no-session-persistence "${ISOLATED[@]}" -p "Reply with OK" \
     --model haiku > /dev/null 2>&1
   return $?
 }
@@ -227,7 +231,7 @@ for i in $(seq 1 $RUNS); do
   # Use stream-json to capture tool calls for anti-pattern analysis
   cd "$RUN_DIR"
   RUN_START=$(date +%s)
-  FOUNDRY_SKIP_NAME_CONFIRM=1 env -u CLAUDECODE claude --no-session-persistence -p "$RUN_PROMPT" \
+  FOUNDRY_SKIP_NAME_CONFIRM=1 env -u CLAUDECODE claude --no-session-persistence "${ISOLATED[@]}" -p "$RUN_PROMPT" \
     ${PLUGIN_DIR_FLAGS[@]+"${PLUGIN_DIR_FLAGS[@]}"} \
     --dangerously-skip-permissions \
     --model "${EVAL_MODEL:-opus}" \
