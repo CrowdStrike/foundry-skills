@@ -218,7 +218,7 @@ foundry docs create --name README.md --no-prompt             # --name is the fil
 foundry docs add --image-path scalable-rtr-create-job.png --no-prompt   # put the image in app_docs/ first
 ```
 
-Reference an added image from the README by its file name, as in `![The Create Job wizard](scalable-rtr-create-job.png)`. The console's image upload takes JPG and PNG files up to 5 MB with alphanumeric names, and uploading a file with an existing name replaces it. SVG files are left out of every deploy (see **What the Deploy Packages**), so don't use them here.
+Reference an added image from the README by its file name alone (`scalable-rtr-create-job.png` in the sample's Markdown image link), with no directory. The console's image upload takes JPG and PNG files up to 5 MB with alphanumeric names, and uploading a file with an existing name replaces it. SVG files are left out of every deploy (see **What the Deploy Packages**), so don't use them here.
 
 **Deleting an app:** `foundry apps delete --force-delete --no-prompt` removes the app from the cloud but keeps the local files. The `--local-files` flag *also* deletes the local manifest and app directory, so omit it unless you intend to erase the local project too.
 
