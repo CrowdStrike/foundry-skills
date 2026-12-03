@@ -91,6 +91,15 @@ missing_flag() {
   printf '%s\n' "$FOUNDRY_CMDS" | grep -E "$1" | grep -vqF -- "$2"
 }
 
+# The value of flag $2 on the first Foundry invocation matching $1, read from
+# that invocation only, so a chained `profile activate --name prod` can't
+# supply the name for a later `apps create`.
+flag_value() {
+  printf '%s\n' "$FOUNDRY_RAW" | grep -E "$1" | head -1 |
+    grep -oE -- "$2(=|[[:space:]]+)(\"[^\"]*\"|'[^']*'|[^[:space:]]+)" | head -1 |
+    sed -E "s/^$2(=|[[:space:]]+)//" | tr -d "\"'" || true
+}
+
 # Set by reminders that must not short-circuit a later, more important advisory.
 # Whichever advisory fires next prepends it; if none does, it is flushed at the end.
 PENDING_REMINDER=""
@@ -181,9 +190,7 @@ if echo "$FOUNDRY_CMDS" | grep -qE 'foundry\s+ui\s+extensions\b.*\bcreate\b'; th
     exit 0
   fi
   # Validate --sockets value against known valid socket IDs
-  SOCKET_VAL=$(echo "$FOUNDRY_RAW" |
-    grep -oE -- "--sockets(=|[[:space:]]+)(\"[^\"]+\"|'[^']+'|[^[:space:]]+)" |
-    head -1 | sed -E 's/^--sockets(=|[[:space:]]+)//' | tr -d "\"'" || true)
+  SOCKET_VAL=$(flag_value 'foundry\s+ui\s+extensions\b.*\bcreate\b' '--sockets')
   if [ -n "$SOCKET_VAL" ]; then
     VALID_SOCKETS="activity.detections.details identity.detections.details automated-leads.leads.details hosts.host.panel xdr.cases.panel xdr.cases.details ngsiem.workbench.details workflows.executions.execution.details"
     IFS=',' read -ra SOCKET_IDS <<< "$SOCKET_VAL"
@@ -214,10 +221,7 @@ if [ "${FOUNDRY_SKIP_NAME_CONFIRM:-}" != "1" ]; then
   RESOURCE_DELETE_RE='foundry\s+(agents|knowledge-bases|kb)\b.*\bdelete\b'
   if echo "$FOUNDRY_CMDS" | grep -qE "$RESOURCE_CREATE_RE|$RESOURCE_DELETE_RE"; then
     # Extract resource name from --name flag (multiple syntax forms)
-    RESOURCE_NAME=""
-    if echo "$FOUNDRY_RAW" | grep -qE -- '--name[= ]'; then
-      RESOURCE_NAME=$(echo "$FOUNDRY_RAW" | grep -oE -- '--name[= ]+("[^"]*"|'"'"'[^'"'"']*'"'"'|[^ ]+)' | head -1 | sed 's/^--name[= ]*//' | tr -d "\"'" || true)
-    fi
+    RESOURCE_NAME=$(flag_value "$RESOURCE_CREATE_RE|$RESOURCE_DELETE_RE" '--name')
     # Only fire if we extracted a real name (not empty, not a flag)
     if [ -n "$RESOURCE_NAME" ] && ! echo "$RESOURCE_NAME" | grep -qE '^-'; then
       if echo "$FOUNDRY_CMDS" | grep -qE "$RESOURCE_DELETE_RE"; then

@@ -1537,6 +1537,12 @@ cleanup
 JSON=$(jq -n --arg c 'git commit -m "use --name decoy" && foundry apps create --name real --no-prompt' '{hook_event_name: "PreToolUse", tool_name: "Bash", tool_input: {command: $c}}')
 OUTPUT=$(run_hook "$GUARD" "$JSON")
 assert_contains "$OUTPUT" "named \\\"real\\\"" "6.39 name confirmation uses the foundry --name"
+
+# 6.39b — in a chain, the name comes from the create command, not an earlier foundry command
+cleanup
+JSON=$(jq -n --arg c 'foundry profile activate --name prod --no-prompt && foundry apps create --name myapp --no-prompt --no-git' '{hook_event_name: "PreToolUse", tool_name: "Bash", tool_input: {command: $c}}')
+OUTPUT=$(run_hook "$GUARD" "$JSON")
+assert_contains "$OUTPUT" "named \\\"myapp\\\"" "6.39b chained create uses its own --name"
 assert_not_contains "$OUTPUT" "decoy" "6.39 name confirmation ignores the commit message"
 
 # 6.36 — Legacy backtick command substitution is split without making the hook
