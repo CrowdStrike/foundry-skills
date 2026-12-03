@@ -1444,3 +1444,24 @@ class TestOutsideWorkflows:
         assert "<definition-id>" in section
         assert not re.search(r"\bid: [0-9a-f]{32}\b", section), "a copied ID only works in the CID it came from"
         assert "from that output, not from this example" in section
+
+
+# ── UI extension sockets (ui-development, CLI guard) ────────────────────────
+
+class TestExtensionSockets:
+    """The CLI guard and the ui-development socket table list the same socket IDs."""
+
+    SKILL = "skills/ui-development/SKILL.md"
+    GUARD = os.path.join(_ROOT, "hooks", "foundry-cli-guard.sh")
+
+    def test_guard_and_skill_list_the_same_sockets(self):
+        table = set(re.findall(r"^\| [^|]+ \| `([a-z.-]+)` \|", _read_skill(self.SKILL), re.M))
+        with open(self.GUARD, encoding="utf-8") as f:
+            guard = set(re.search(r'VALID_SOCKETS="([^"]+)"', f.read()).group(1).split())
+        assert table and table == guard
+
+    def test_use_cases_pass_socket_ids(self):
+        for name in sorted(os.listdir(os.path.join(_ROOT, "use-cases"))):
+            content = _read_skill(os.path.join("use-cases", name))
+            for value in re.findall(r'--sockets "([^"]+)"', content):
+                assert " " not in value, f"use-cases/{name} passes a display name to --sockets: {value}"

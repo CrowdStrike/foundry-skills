@@ -56,6 +56,7 @@ FOUNDRY_CMDS=$(printf '%s' "$COMMAND" | jq -Rrs "$(cat <<'JQ'
 gsub("<<-?[[:space:]]*[\"']?(?<w>[A-Za-z_][A-Za-z0-9_]*)[\"']?[^\n]*\n(?:.*?\n)??[[:space:]]*\\k<w>(?=[[:space:]]|\\)|$)"; ""; "s")
 | gsub("\"(?:\\\\.|[^\"\\\\])*\""; "\"\"")
 | gsub("'[^']*'"; "''")
+| gsub("\\\\\n"; " ")
 | [splits("[\n;&|()\\x60]+")
    | sub("^[[:space:]]*(?:[A-Za-z_][A-Za-z0-9_]*=[^[:space:]]*[[:space:]]+)*"; "")
    | select(test("^(?:[^[:space:]]*/)?foundry(?:[[:space:]]|$)"))]
@@ -66,7 +67,8 @@ JQ
 # The same foundry pieces with their argument values intact, for reading --name,
 # --sockets, and schema paths. Flag-presence checks use FOUNDRY_CMDS, so a quoted
 # "--no-prompt" in a commit message can't satisfy a real foundry command.
-FOUNDRY_RAW=$(printf '%s\n' "$COMMAND" | awk '{ gsub(/&&|\|\||;|\|/, "\n"); print }' |
+FOUNDRY_RAW=$(printf '%s\n' "$COMMAND" | sed -e ':a' -e '/\\$/N; s/\\\n/ /; ta' |
+  awk '{ gsub(/&&|\|\||;|\|/, "\n"); print }' |
   sed -E 's/^[[:space:]]*([A-Za-z_][A-Za-z0-9_]*=[^[:space:]]*[[:space:]]+)*//' |
   grep -E '^([^[:space:]]*/)?foundry([[:space:]]|$)' || true)
 
@@ -190,7 +192,7 @@ if echo "$FOUNDRY_CMDS" | grep -qE 'foundry\s+ui\s+extensions\b.*\bcreate\b'; th
         fi
       done
       if [ "$IS_VALID" = "false" ]; then
-        emit_advisory "PreToolUse" "Invalid socket ID: \"${socket}\". Run \`foundry ui extensions list-sockets\` for available sockets. Known IDs: activity.detections.details, identity.detections.details, automated-leads.leads.details, hosts.host.panel, xdr.cases.panel, xdr.cases.details, ngsiem.workbench.details, workflows.executions.execution.details."
+        emit_advisory "PreToolUse" "Invalid socket ID: \"${socket}\". Run \`foundry ui extensions list-sockets\` for available sockets. Known IDs: ${VALID_SOCKETS// /, }."
         exit 0
       fi
     done
