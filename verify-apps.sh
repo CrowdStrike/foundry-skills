@@ -61,7 +61,7 @@ REPORT_FILE="$BASE_DIR/verify-apps.json"
 
 # ── Preflight ───────────────────────────────────────────────────
 if [ ! -d "$BASE_DIR" ]; then
-  printf "${RED}ERROR: %s does not exist. Run test-skill.sh first.${RESET}\n" "$BASE_DIR" >&2
+  printf "${RED}ERROR: %s does not exist. Run test-skill.sh first, or pass --green to verify the A/B test's GREEN runs in /tmp/foundry-skill-ab/green-runs.${RESET}\n" "$BASE_DIR" >&2
   exit 1
 fi
 
@@ -104,10 +104,11 @@ for run_dir in "${RUN_DIRS[@]}"; do
 
   # Extract deployment info
   # Header line: "Deployments for App: name (app_id)"
-  # Table row:   "| deployment_id | version | state |"
+  # Table row:   "│ deployment_id │ version │ state │" (box-drawing since CLI 2.1.2;
+  #              older CLIs drew "|"). The header row has no 32-hex ID, so it's skipped.
   DEPLOY_OUT=$(cd "$APP_DIR" && foundry apps list-deployments 2>&1) || true
   APP_ID=$(echo "$DEPLOY_OUT" | grep -oE '\([0-9a-f]{32}\)' | tr -d '()' | head -1 || echo "")
-  DEPLOYMENT_ID=$(echo "$DEPLOY_OUT" | grep '^|' | grep -oE '[0-9a-f]{32}' | head -1 || echo "")
+  DEPLOYMENT_ID=$(echo "$DEPLOY_OUT" | grep -E '^[|│]' | grep -oE '[0-9a-f]{32}' | head -1 || echo "")
   DEPLOY_STATE=$(echo "$DEPLOY_OUT" | grep -oE 'Successful|Failed|In Progress' | head -1 || echo "Unknown")
 
   printf "  App ID:        %s\n" "${APP_ID:-NOT FOUND}"
