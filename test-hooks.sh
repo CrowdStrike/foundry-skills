@@ -1489,6 +1489,17 @@ JSON=$(jq -n '{hook_event_name: "PreToolUse", tool_name: "Bash", tool_input: {co
 OUTPUT=$(FOUNDRY_SKIP_NAME_CONFIRM=1 run_hook "$GUARD" "$JSON")
 assert_contains "$OUTPUT" "missing --sockets" "6.30e chained extension create without --sockets → advisory"
 
+# 6.30f — a heredoc body of several lines is text, not commands, and a real
+# command after it is still checked
+cleanup
+JSON=$(jq -n --arg c $'cat > README.md <<\'EOF\'\n# Setup\nfoundry apps create --name demo\nEOF' '{hook_event_name: "PreToolUse", tool_name: "Bash", tool_input: {command: $c}}')
+OUTPUT=$(run_hook "$GUARD" "$JSON")
+assert_empty "$OUTPUT" "6.30f multi-line heredoc mentioning foundry apps create → pass"
+
+JSON=$(jq -n --arg c $'cat > a.md <<EOF\nx\ny\nEOF\nfoundry apps create --name demo' '{hook_event_name: "PreToolUse", tool_name: "Bash", tool_input: {command: $c}}')
+OUTPUT=$(FOUNDRY_SKIP_NAME_CONFIRM=1 run_hook "$GUARD" "$JSON")
+assert_contains "$OUTPUT" "missing --no-prompt" "6.30f command after a multi-line heredoc → advisory"
+
 # 6.31-6.35 — Foundry CLI text that isn't a Foundry command → no advisory
 GUARD_NON_CLI_NAMES=(
   "6.31 git commit -m mentioning foundry apps create → pass"

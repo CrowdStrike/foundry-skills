@@ -48,12 +48,18 @@ fi
 
 COMMAND=$(echo "$INPUT" | jq -r '.tool_input.command // empty')
 
+# Every check below needs one of these words, so skip the parsing for other commands.
+case "$COMMAND" in
+  *foundry*|*mkdir*|*manifest.yml*) ;;
+  *) exit 0 ;;
+esac
+
 # The parts of COMMAND that actually invoke the Foundry CLI: heredoc bodies and
 # quoted strings are blanked, the rest is split on ; & | ( ) ` and newlines, and
 # only pieces whose first word is `foundry` are kept. Subcommand checks match
 # against this, so `git commit -m "... foundry apps create ..."` doesn't trigger them.
 FOUNDRY_CMDS=$(printf '%s' "$COMMAND" | jq -Rrs "$(cat <<'JQ'
-gsub("<<-?[[:space:]]*[\"']?(?<w>[A-Za-z_][A-Za-z0-9_]*)[\"']?[^\n]*\n(?:.*?\n)??[[:space:]]*\\k<w>(?=[[:space:]]|\\)|$)"; ""; "s")
+gsub("<<-?[[:space:]]*[\"']?(?<w>[A-Za-z_][A-Za-z0-9_]*)[\"']?[^\n]*\n(?:[^\n]*\n)*?[[:space:]]*\\k<w>(?=[[:space:]]|\\)|$)"; "")
 | gsub("\"(?:\\\\.|[^\"\\\\])*\""; "\"\"")
 | gsub("'[^']*'"; "''")
 | gsub("\\\\\n"; " ")
