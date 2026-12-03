@@ -181,7 +181,7 @@ foundry workflows create --name "X" --spec /tmp/workflow.yaml --no-prompt     # 
 foundry knowledge-bases create --name "X" --description "desc" --files /tmp/doc.md --no-prompt  # Add knowledge base
 foundry agents create --name "X" --description "desc" --system-prompt /tmp/prompt.md --expose-charlotte-chat --no-prompt  # Add AI agent
 foundry apps deploy --change-type Patch --change-log "msg" --no-prompt  # Deploy to cloud
-foundry apps release                                             # Release to catalog
+foundry apps release --change-type Patch --deployment-id <id> --notes "Release notes" --no-prompt  # Release to catalog
 ```
 
 ## Troubleshooting
@@ -193,9 +193,8 @@ If Claude doesn't use Foundry skills automatically, phrase your prompt with a cl
 ### CLI authentication
 
 ```bash
-foundry profile active    # Check current profile
+foundry profile list      # The first line shows the active profile
 foundry login             # Re-authenticate
-foundry profile list      # List all profiles
 ```
 
 ### Deployment failures

@@ -4,7 +4,7 @@ Each entry is an API call, manifest field, or ID format that once appeared in a
 skill, looked plausible, and was wrong: invented foundry-js methods, manifest
 keys the CLI never writes, an action-ID shape that doesn't exist. Agents copy
 these examples, so a single regression ships broken apps. The whole of
-skills/ and AGENTS.md is scanned, not just the file where each was first found.
+skills/, AGENTS.md, and README.md are scanned, not just the file where each was first found.
 """
 
 import os
@@ -78,7 +78,7 @@ def _files():
     paths = [os.path.join(dirpath, name)
              for dirpath, _, names in os.walk(os.path.join(_ROOT, "skills"))
              for name in names if name.endswith(".md")]
-    paths.append(os.path.join(_ROOT, "AGENTS.md"))
+    paths += [os.path.join(_ROOT, "AGENTS.md"), os.path.join(_ROOT, "README.md")]
     return sorted(p for p in paths if os.path.exists(p))
 
 
