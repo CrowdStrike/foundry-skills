@@ -41,7 +41,7 @@ foundry ui pages create --name "my-page" --description "Page description" --from
 foundry ui pages create --name "my-page" --description "Page description" --from-template "Vanilla JS" --homepage --no-prompt
 
 # Add navigation entry (separate step — --no-prompt skips this during page creation)
-foundry ui navigation add --name "My Page" --path / --ref pages.my-page
+foundry ui navigation add --name "My Page" --path / --ref pages.my-page --no-prompt
 
 # Create an extension targeting a console socket
 # REQUIRED: --sockets must be specified — omitting it launches an interactive picker that hangs with Error: EOF

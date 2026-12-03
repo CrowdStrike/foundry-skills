@@ -36,7 +36,7 @@ foundry profile create \
 Then activate it non-interactively:
 
 ```bash
-foundry profile activate --name "my-profile"
+foundry profile activate --name "my-profile" --no-prompt
 ```
 
 **Option 3: Extract Credentials for Later Headless Use**

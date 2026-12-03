@@ -27,7 +27,8 @@ active = cfg.get('active_profile', cfg['profiles'][0]['name'])
 p = next(p for p in cfg['profiles'] if p['name'] == active)
 region = p.get('cloud_region', 'us-1') or 'us-1'
 urls = {'us-1':'api.crowdstrike.com','us-2':'api.us-2.crowdstrike.com',
-        'eu-1':'api.eu-1.crowdstrike.com','us-gov-1':'api.laggar.gcw.crowdstrike.com'}
+        'eu-1':'api.eu-1.crowdstrike.com','us-gov-1':'api.laggar.gcw.crowdstrike.com',
+        'us-gov-2':'api.us-gov-2.crowdstrike.mil'}
 print(f'{urls.get(region, urls[\"us-1\"])}|{p[\"credentials\"][\"api_client_id\"]}|{p[\"credentials\"][\"api_client_secret\"]}')
 ")
 API_HOST=$(echo $PROFILE | cut -d'|' -f1)

@@ -59,7 +59,7 @@ This skill is split across multiple files. Consult these for full examples:
 | Resource | Default | Maximum |
 |----------|---------|---------|
 | JSON payload (input + output combined) | — | 1018 KB |
-| Execution timeout | 15s | 900s |
+| Execution timeout | 30s from `foundry functions create` | 900s |
 | Memory | 256 MB | 1 GB |
 | Package size (zipped, with dependencies) | — | 50 MB |
 | Concurrent executions | — | 100 |
@@ -396,7 +396,7 @@ For a reusable `FunctionError` class, see [references/python-patterns.md](refere
 
 - **Using `requests` instead of CrowdStrike SDKs.** The SDKs handle auth, retries, regions, and error parsing.
 - **Using `APIHarnessV2` (Uber class) for collection operations.** Use `CustomStorage` service class instead so the Foundry functions editor can auto-detect OAuth scopes. See the Collection CRUD Pattern in [references/python-patterns.md](references/python-patterns.md).
-- **Constructing FalconPy clients at module scope.** `falcon = Alerts()` above the handler runs at import, before the FDK has a request token, so every call returns `401 Unauthorized`. Construct clients inside the handler.
+- **Constructing FalconPy clients at module scope.** Every call returns `401`; see the note under FalconPy above.
 - **`request.query` or `request.params.get()`.** Neither exists; use `request.params.query["limit"][0]` (values are lists).
 - **Shared utility files across functions.** `sys.path.append("../")` works locally but not in Foundry's FaaS runtime. Copy shared files into each function directory.
 - **`SearchObjects` returns metadata, not objects.** Follow up with `GetObject` to retrieve actual content. For bulk reads, use FQL filters to narrow the search rather than fetching all keys and reading them one by one in a loop.

@@ -41,10 +41,10 @@
 ```bash
 # For apps with backend dependencies: deploy first, then iterate on UI
 foundry apps deploy --change-type Patch --change-log "Initial deployment" --no-prompt
-foundry ui run
+foundry ui run --no-prompt
 
 # For pure UI work (no API integration/collection/function calls): no deploy needed
-foundry ui run
+foundry ui run --no-prompt
 
 # Expected output:
 # Starting a local development server at http://localhost:25678. Enter Ctrl-C to shutdown
@@ -56,7 +56,7 @@ foundry ui run
 
 ```bash
 # 1. From the app root, start the development server
-foundry ui run
+foundry ui run --no-prompt
 
 # 2. In another terminal, rebuild the page on every change (React blueprint script)
 cd ui/pages/my-page && npm run watch
@@ -79,7 +79,7 @@ ps aux | grep "foundry ui"
 lsof -i :25678
 
 # Restart server if needed
-pkill -f "foundry ui" && foundry ui run
+pkill -f "foundry ui" && foundry ui run --no-prompt
 ```
 
 ### Handling Permission Errors
@@ -92,7 +92,7 @@ When `foundry ui run` shows permission errors:
 
 ```bash
 # Common resolution
-foundry ui run
+foundry ui run --no-prompt
 ```
 
 ## Console Messaging
