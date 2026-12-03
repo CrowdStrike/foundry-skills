@@ -773,8 +773,8 @@ class TestLiveAppLessons:
         assert '--scope "devices:read"' not in content, "CLI 2.1.2 has no --scope flag"
         assert 'analyst access" --no-prompt' in content, "roles create needs --no-prompt too"
         assert "major version" in content
-        assert "rejects some allowlisted scopes" in content
-        assert "`humio-auth-proxy:read`" in content
+        assert "rejects allowlisted scopes such as `cases:read` and `humio-auth-proxy:read`" in content, \
+            "users on 2.1.2 still need to know why scopes add fails"
         assert "deploy accept it" not in content, \
             "validate rejects hand-added scopes that aren't on the allowlist"
 
@@ -813,7 +813,7 @@ class TestLiveAppLessons:
 
     def test_manifest_hand_edit_exceptions_agree(self):
         workflow = _read_skill(self.WORKFLOW)
-        assert "allowlisted `auth.scopes` names that `scopes add` rejects" in workflow
+        assert "adding allowlisted `auth.scopes` names on a CLI older than 2.1.3" in workflow
         assert "renaming a deployed KB" in workflow
         with open(os.path.join(_ROOT, "AGENTS.md")) as f:
             agents_md = f.read()
@@ -1306,6 +1306,98 @@ class TestScopeAllowlist:
                     if scope not in known:
                         unknown.setdefault(scope, os.path.relpath(path, _ROOT))
         assert not unknown, f"not on the scope allowlist, so validate rejects them: {unknown}"
+
+
+# ── Foundry CLI 2.1.3 scope commands and validation (built from the release commit) ──
+
+
+class TestCli213Scopes:
+    """2.1.3 adds `auth scopes list`, checks `scopes add` against the server, and validates more of the manifest."""
+
+    SECURITY = "skills/security-patterns/SKILL.md"
+    ALLOWLIST = "skills/security-patterns/references/scope-allowlist.md"
+    WORKFLOW = "skills/development-workflow/SKILL.md"
+    DEBUG = "skills/debugging-workflows/SKILL.md"
+    ERRORS = "skills/debugging-workflows/references/manifest-validation-errors.md"
+
+    def _debug_row(self, starts_with):
+        rows = [line for line in _read_skill(self.ERRORS).splitlines() if line.startswith(starts_with)]
+        assert len(rows) == 1, f"expected one validation-error row starting {starts_with!r}"
+        return rows[0]
+
+    def test_debugging_skill_links_the_validation_errors(self):
+        assert "(references/manifest-validation-errors.md)" in _read_skill(self.DEBUG), \
+            "the rows live in a reference, so the Common Issue Patterns table must point to it"
+
+    def test_scopes_list_is_the_live_allowlist_check(self):
+        for path in (self.SECURITY, self.ALLOWLIST):
+            assert "foundry auth scopes list --json --no-prompt" in _read_skill(path) \
+                or "foundry auth scopes list --no-prompt" in _read_skill(path), path
+        allowlist = _read_skill(self.ALLOWLIST)
+        for field in ("`available`", "`is_system_scope`"):
+            assert field in allowlist, f"--json prints {field}; agents need it to tell subscription from allowlist"
+
+    def test_scopes_list_not_listed_as_rejecting_no_prompt(self):
+        line = next(l for l in _read_skill(self.WORKFLOW).splitlines() if "These reject it and fail with `unknown flag`" in l)
+        assert "auth scopes list" not in line, "2.1.3's auth scopes list accepts --no-prompt"
+
+    def test_older_cli_upgrades_before_hand_editing(self):
+        content = _read_skill(self.SECURITY)
+        bullet = next(l for l in content.splitlines() if l.startswith("- **On CLI 2.1.2 or older"))
+        assert bullet.index("upgrade") < bullet.index("by hand"), "upgrading is the first answer; a hand edit is the fallback"
+        assert "If the user can't upgrade" in bullet
+        assert 'scope "<scope>" is not a valid scope' in content, "2.1.3's rejection must not send agents to a hand edit"
+
+    def test_prerequisite_check_names_the_minimum_cli(self):
+        line = next(l for l in _read_skill(self.WORKFLOW).splitlines() if l.startswith("foundry version "))
+        assert "2.1.3" in line and "brew upgrade" in line, \
+            "without hooks this is the only place an agent learns the minimum and the upgrade command"
+
+    def test_minimum_matches_the_session_start_hook(self):
+        with open(os.path.join(_ROOT, "hooks", "foundry-session-start.sh"), encoding="utf-8") as f:
+            hook_min = re.search(r'^MINIMUM_VERSION="([0-9.]+)"', f.read(), re.M).group(1)
+        assert f"Need {hook_min}+" in _read_skill(self.WORKFLOW)
+
+    def test_scope_removal_is_a_listed_manifest_exception_everywhere(self):
+        """security-patterns tells agents to remove a declined scope by hand; the MUST NOT rule must allow it."""
+        assert "remove just that entry from `auth.scopes`" in _read_skill(self.SECURITY)
+        assert "removing declined or invalid scopes" in _read_skill(self.WORKFLOW)
+        with open(os.path.join(_ROOT, "AGENTS.md"), encoding="utf-8") as f:
+            assert "to remove declined or invalid scopes from `auth.scopes`" in f.read()
+
+    def test_validate_after_scopes_add(self):
+        """scopes add saves unchecked scopes when no allowlist can be fetched or cached."""
+        for path in (self.SECURITY, self.ALLOWLIST):
+            content = _read_skill(path)
+            assert "foundry apps validate --no-prompt" in content, path
+            assert "unchecked" in content, f"{path} must say why a successful add isn't validation"
+
+    def test_available_flag_not_treated_as_entitlement(self):
+        """IsAvailable returns true when no subscription data was fetched."""
+        assert "Don't treat `available: true` or no warning as proof of entitlement" in _read_skill(self.SECURITY)
+        assert "`available` defaults to `true`" in _read_skill(self.ALLOWLIST)
+
+    def test_manifest_rule_keeps_its_reason(self):
+        line = next(l for l in _read_skill(self.WORKFLOW).splitlines() if l.startswith("- **MUST NOT edit `manifest.yml`**"))
+        assert "double-path errors" in line, "the reason is what stops agents hand-fixing path and entrypoint"
+
+    def test_subscription_warning_is_not_a_rejection(self):
+        content = _read_skill(self.SECURITY)
+        assert "You do not have the required subscription for the following scopes" in content
+        assert "is still added" in content, "the CLI only warns, so the scope lands in manifest.yml"
+        row = self._debug_row("| `You do not have the required subscription")
+        assert "still added" in row
+
+    def test_scope_errors_have_debugging_rows(self):
+        assert "auth scopes list" in self._debug_row("| `scopes are not allowed in foundry app")
+        assert "don't hand-add" in self._debug_row('| `scope "<scope>" is not a valid scope`')
+
+    def test_new_manifest_validation_errors_have_debugging_rows(self):
+        paths = self._debug_row('| `functions "a" and "b" both use path')
+        assert "differ only in case" in paths, "the case-only collision has its own wording"
+        assert "rtr scripts ... have the same name" in paths
+        entry = self._debug_row('| `ui entrypoint "<path>" must be within the app directory`')
+        assert "ui-development" in entry, "restore the CLI-generated entrypoint, don't invent one"
 
 
 # ── Workflows outside the app (live-tested on US-2) ─────────────────────────
