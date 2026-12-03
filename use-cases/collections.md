@@ -132,7 +132,7 @@ foundry collections create --name X --schema S --wf-expose=false --no-prompt
 - **`SearchObjects` returns metadata, not full objects.** You must call `GetObject` with the `object_key` from search results to get actual values.
 - **`GetObject` returns bytes**, not a dict. Always `json.loads(result.decode("utf-8"))`.
 - **Max 10 indexable fields** per collection schema.
-- **UI extension `search()` does NOT use FQL.** It requires exact match values, unlike the Python API.
+- **UI `search()` takes an FQL filter** on indexable fields, plus `sort`, `limit`, and `offset` (see the collections-development skill).
 - **Separate API credentials needed** for local collection access. The Foundry CLI credentials lack Custom Storage scope. Create a new API client with Custom Storage read/write.
 - **`X-CS-APP-ID` header** is auto-set in cloud. For local dev, set `APP_ID` env var.
 - **No separate edit command**: Use `foundry collections create` with the same name to update an existing collection.
