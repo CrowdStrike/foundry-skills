@@ -48,7 +48,7 @@ def query_logscale_sync(query_string, repo="search-all", start="24h", end="now")
                                         search_query=query_string,
                                         start=start,
                                         end=end)
-    return response["body"]["resources"]
+    return response["body"]["resources"][0]["events"]
 ```
 
 **Asynchronous LogScale query (large results):**
@@ -66,15 +66,19 @@ def query_logscale_async(query_string, repo="search-all"):
                                         end="now")
     job_id = response["body"]["resources"][0]["job_status"]["job_id"]
 
-    # Poll until complete; job_status_only drops the rows from each poll
-    while True:
+    # Poll until complete; job_status_only drops the rows from each poll.
+    # foundry-sample-scalable-rtr checks for "complete"; the Tech Hub post checks "completed".
+    for _ in range(60):
         status = logscale.get_search_results(job_id=job_id, job_status_only=True)
-        if status["body"]["resources"][0]["job_status"].get("status") == "completed":
+        if status["body"]["resources"][0]["job_status"].get("status") in ("complete", "completed"):
             break
         time.sleep(2)
+    else:
+        raise TimeoutError(f"search job {job_id} did not finish")
 
-    # Fetch results
-    return logscale.get_search_results(job_id=job_id)["body"]["resources"]
+    # Fetch results (pass limit and offset to page through large result sets)
+    results = logscale.get_search_results(job_id=job_id)
+    return results["body"]["resources"][0]["events"]
 ```
 
 **CSV conversion with field filtering:**
