@@ -119,14 +119,13 @@ case "$HOOK_EVENT" in
       LOOSE_MATCH=true
     fi
 
-    # Explicit CLI commands always trigger
-    for cmd in "foundry apps create" "foundry apps deploy" "foundry apps release" \
-               "foundry apps run" "foundry login" "foundry rtr-scripts" "foundry saved-searches"; do
-      if echo "$PROMPT_LOWER" | grep -qF "$cmd"; then
-        FOUNDRY_MATCH=true
-        break
-      fi
-    done
+    # Explicit CLI commands always trigger: `foundry` followed by one of the
+    # CLI's commands and subcommands (CLI 2.1.3 `--help`). tests/test_router_cli_commands.py
+    # keeps this list in step with the installed CLI.
+    CLI_COMMANDS='login|(agents|knowledge-bases|kb)[[:space:]]+(create|delete)|api-integrations[[:space:]]+(create|run|view)|apps[[:space:]]+(clone|create|delete|deploy|list|list-deployments|list-usecases|logs|release|run|sync|validate)|auth[[:space:]]+(permissions|roles|scopes)|collections[[:space:]]+create|docs[[:space:]]+(add|create)|functions[[:space:]]+(create|exec|logs|run|test)|logging[[:space:]]+configure|profile[[:space:]]+(activate|create|delete|list)|rtr-scripts[[:space:]]+(create|run)|(saved-searches|saved-search|ss)[[:space:]]+(create|delete|edit|list|upload)|ui[[:space:]]+(extensions|navigation|pages|run|set-homepage)|workflows[[:space:]]+(actions|create|executions|triggers)'
+    if echo "$PROMPT_LOWER" | grep -qE "(^|[^[:alnum:]_-])foundry[[:space:]]+(${CLI_COMMANDS})([^[:alnum:]_-]|\$)"; then
+      FOUNDRY_MATCH=true
+    fi
 
     # Explicit skill requests always trigger
     if echo "$PROMPT_LOWER" | grep -qE "(use|invoke|run) foundry (skill|plugin)"; then

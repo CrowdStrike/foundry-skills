@@ -168,6 +168,8 @@ MATCH_PROMPTS=(
   "review this Falcon Foundry app before I deploy it"
   "add a Foundry RTR script that checks a registry key"
   "why does foundry saved-searches create hang?"
+  "run foundry functions exec on my handler"
+  "foundry workflows create keeps failing"
 )
 
 MATCH_NAMES=(
@@ -188,7 +190,9 @@ MATCH_NAMES=(
   "1.17 audit verb (audit my foundry app)"
   "1.18 review verb (review this falcon foundry app)"
   "1.19 foundry rtr script noun"
-  "1.20 explicit CLI command (foundry saved-searches)"
+  "1.20 explicit CLI command (foundry saved-searches create)"
+  "1.21 explicit CLI command (foundry functions exec)"
+  "1.22 explicit CLI command (foundry workflows create)"
 )
 
 for i in "${!MATCH_PROMPTS[@]}"; do
@@ -245,6 +249,7 @@ NO_MATCH_PROMPTS=(
   "fix the orchestrator so it stops loading the skill for every falcon foundry mention"
   "the orchestrator we build in step 3 hands off to the foundry app later"
   "I want the router to stay quiet when a prompt only mentions falcon foundry"
+  "foundry apps are cool"
 )
 
 NO_MATCH_NAMES=(
@@ -258,6 +263,7 @@ NO_MATCH_NAMES=(
   "2.8  verb far from noun (fix ... falcon foundry)"
   "2.9  verb far from noun (build ... foundry app)"
   "2.10 intent verb far from noun (want ... falcon foundry)"
+  "2.11 CLI noun without a subcommand (foundry apps are cool)"
 )
 
 for i in "${!NO_MATCH_PROMPTS[@]}"; do
