@@ -30,7 +30,7 @@ jobs:
           python -m venv .venv
           source .venv/bin/activate
           pip install --upgrade pip
-          pip install pyyaml
+          pip install -r requirements.txt
       - name: Run hook tests
         run: |
           source .venv/bin/activate
