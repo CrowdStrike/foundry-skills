@@ -1,7 +1,7 @@
 {
   "name": "crowdstrike-falcon-foundry",
   "displayName": "CrowdStrike Falcon Foundry",
-  "description": "Build Falcon Foundry apps with guided workflows for UI, functions, collections, Falcon Fusion SOAR workflows, and API integrations.",
+  "description": "Build Falcon Foundry apps with guided workflows for UI, functions, collections, Falcon Fusion SOAR workflows, and API integrations. On first use, installs its Python dependencies (FalconPy, PyYAML) from PyPI, or PIP_INDEX_URL, into a venv at ~/.cache/claude-code-foundry/venv.",
   "version": "1.7.1",
   "author": {
     "name": "CrowdStrike"

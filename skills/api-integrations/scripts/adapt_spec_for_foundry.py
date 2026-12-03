@@ -98,10 +98,9 @@ def load_spec(path):
             # Homebrew and system Pythons (PEP 668), so point at a venv instead.
             print(
                 "ERROR: PyYAML required for YAML files. A plain 'pip install' fails on\n"
-                "most modern Pythons (PEP 668: externally-managed-environment). Use a venv:\n"
-                "  python3 -m venv /tmp/foundry-venv\n"
-                "  /tmp/foundry-venv/bin/pip install pyyaml\n"
-                "  /tmp/foundry-venv/bin/python <this script> <spec>",
+                "most modern Pythons (PEP 668: externally-managed-environment). Run it\n"
+                "with the plugin's wrapper, which uses a venv that has PyYAML:\n"
+                "  <plugin-root>/scripts/python.sh <this script> <spec>",
                 file=sys.stderr,
             )
             sys.exit(1)

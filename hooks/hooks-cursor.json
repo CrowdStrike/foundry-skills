@@ -4,6 +4,9 @@
     "sessionStart": [
       {
         "command": "./hooks/foundry-session-start.sh"
+      },
+      {
+        "command": "./hooks/foundry-bootstrap.sh"
       }
     ],
     "beforeSubmitPrompt": [
