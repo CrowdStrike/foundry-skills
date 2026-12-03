@@ -1,0 +1,95 @@
+"""The router's CLI command pattern matches every Foundry CLI command.
+
+hooks/foundry-skill-router.sh treats a prompt that names a Foundry CLI command
+(`foundry apps deploy`, `foundry rtr-scripts run`) as Foundry work. The pattern
+lists the CLI's commands, so it has to change when the CLI adds one. When the
+CLI is installed, the live test reads the command tree from `foundry --help`.
+"""
+
+import os
+import re
+import shutil
+import subprocess
+
+import pytest
+
+_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+ROUTER = os.path.join(_ROOT, "hooks", "foundry-skill-router.sh")
+
+# Foundry CLI 2.1.3: each command and its subcommands, from `foundry <cmd> --help`
+CLI_213 = {
+    "login": [],
+    "agents": ["create", "delete"],
+    "knowledge-bases": ["create", "delete"],
+    "api-integrations": ["create", "run", "view"],
+    "apps": ["clone", "create", "delete", "deploy", "list", "list-deployments", "list-usecases",
+             "logs", "release", "run", "sync", "validate"],
+    "auth": ["permissions", "roles", "scopes"],
+    "collections": ["create"],
+    "docs": ["add", "create"],
+    "functions": ["create", "exec", "logs", "run", "test"],
+    "logging": ["configure"],
+    "profile": ["activate", "create", "delete", "list"],
+    "rtr-scripts": ["create", "run"],
+    "saved-searches": ["create", "delete", "edit", "list", "upload"],
+    "ui": ["extensions", "navigation", "pages", "run", "set-homepage"],
+    "workflows": ["actions", "create", "executions", "triggers"],
+}
+
+
+def _router_pattern():
+    with open(ROUTER, encoding="utf-8") as f:
+        commands = re.search(r"CLI_COMMANDS='([^']+)'", f.read()).group(1)
+    posix = r"(^|[^[:alnum:]_-])foundry[[:space:]]+(" + commands + r")([^[:alnum:]_-]|$)"
+    return re.compile(posix.replace("[:space:]", r"\s").replace("[:alnum:]", "a-zA-Z0-9"))
+
+
+def _commands(tree):
+    for command, subs in tree.items():
+        if not subs:
+            yield f"foundry {command}"
+        for sub in subs:
+            yield f"foundry {command} {sub}"
+
+
+@pytest.mark.parametrize("command", sorted(_commands(CLI_213)))
+def test_router_matches_each_cli_command(command):
+    assert _router_pattern().search(f"why does {command} fail?"), command
+
+
+@pytest.mark.parametrize("command", ["foundry kb create", "foundry ss create", "foundry saved-search list"])
+def test_router_matches_cli_aliases(command):
+    assert _router_pattern().search(command), command
+
+
+@pytest.mark.parametrize("prose", ["the foundry function runs daily", "foundry apps are cool",
+                                   "my foundry workflows keep failing"])
+def test_router_ignores_cli_nouns_in_prose(prose):
+    assert not _router_pattern().search(prose)
+
+
+def _help_commands(*args):
+    out = subprocess.run(["foundry", *args, "--help"], capture_output=True, text=True, timeout=30,
+                         check=False).stdout
+    # Commands sit under one or more "... Commands" headings, before "Flags:"
+    start = out.find("Commands")
+    block = out[start:].split("\nFlags:", 1)[0] if start >= 0 else ""
+    return [line.split()[0] for line in block.splitlines() if line.startswith("  ") and line.split()]
+
+
+@pytest.mark.skipif(not shutil.which("foundry"), reason="Foundry CLI not installed")
+def test_inline_tree_matches_installed_cli():
+    skip = {"completion", "help", "version"}
+    live = {cmd: sorted(_help_commands(cmd)) for cmd in _help_commands() if cmd not in skip}
+    assert live == {cmd: sorted(subs) for cmd, subs in CLI_213.items()}, \
+        "the CLI's commands changed: update CLI_213 and CLI_COMMANDS in foundry-skill-router.sh"
+
+
+def test_every_router_phrase_passes_the_early_exit():
+    """The router exits early unless a prompt names foundry, falcon, or crowdstrike."""
+    with open(ROUTER, encoding="utf-8") as f:
+        source = f.read()
+    nouns = re.search(r'NOUNS="([^"]+)"', source).group(1).split("|")
+    gate = re.compile(r"foundry|falcon|crowdstrike")
+    assert all(gate.search(noun) for noun in nouns), [n for n in nouns if not gate.search(n)]
+    assert "*foundry*|*falcon*|*crowdstrike*" in source
