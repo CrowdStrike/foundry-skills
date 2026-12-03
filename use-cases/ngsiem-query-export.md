@@ -97,21 +97,22 @@ def results_to_csv(results, fields=None):
 
 **Upload as lookup file:**
 ```python
+import os
 from falconpy import NGSIEM
 
-def upload_lookup(csv_path, filename="export.csv", repo="search-all"):
+def upload_lookup(csv_path, repo="search-all"):
     ngsiem = NGSIEM()
     try:
         response = ngsiem.upload_file(lookup_file=csv_path,
                                       repository=repo)
         return response["status_code"] == 200
     finally:
-        import os
         os.remove(csv_path)  # Always clean up /tmp
 ```
 
 **Store in collection:**
 ```python
+import os
 from falconpy import CustomStorage
 
 

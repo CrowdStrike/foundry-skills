@@ -17,7 +17,7 @@ User wants to call a GraphQL API from a Foundry function — either a Falcon pla
 FalconPy service classes handle authentication automatically inside Foundry functions (zero-arg constructor):
 
 ```python
-from crowdstrike.foundry.function import Function, Request, Response
+from crowdstrike.foundry.function import APIError, Function, Request, Response
 from falconpy import IdentityProtection
 
 func = Function.instance()
@@ -39,7 +39,12 @@ def on_post(request: Request) -> Response:
     """
 
     response = idp.graphql(query=query)
-    return Response(body={"users": response["body"]["resources"]}, code=200)
+    if response["status_code"] != 200:
+        message = response["body"]["errors"][0]["message"]
+        return Response(code=response["status_code"],
+                        errors=[APIError(code=response["status_code"], message=message)])
+    # GraphQL results are under body.data, not body.resources
+    return Response(body=response["body"]["data"]["entities"], code=200)
 
 if __name__ == "__main__":
     func.run()
