@@ -117,6 +117,12 @@ Use CLI scaffolding commands to generate artifacts. The CLI creates directories,
 | **Clone** | CLI only: `foundry apps clone` | Downloads a deployment to start a **new** app locally; to keep working on the deployed app itself, use `sync` |
 | **Sync** | CLI: `foundry apps sync` | Pulls a deployed version's files (including the IDs the deploy assigned) into a **new subdirectory named after the app**, not the current directory |
 
+**Sharing an app with another CID.** An app works only in the CID where it's installed, and Foundry apps don't support Falcon Flight Control, so a parent CID can't install an app into its child CIDs or assign roles there. To use an app in another CID, export, import, release, and install it in each CID separately (App Developer or Falcon Administrator):
+
+1. **Export** a deployed version from the console: the app's **App details** page, the deployment's **Open menu**, then **Export deployment**. The file is `<app_name>.tar.gz`. Don't edit it before importing, because that can make it invalid.
+2. **Import** it in the target CID from **Foundry > Home > Import app** (or App manager). The file must be 15 MB or less (the console warns above 10 MB), and the target CID needs a subscription for every capability in the app. The import deploys automatically as Major version `1.0.0` with the change log "Major: App Imported". A same-name app already in the CID means renaming on import, and the source CID can't import its own export (use `foundry apps clone` there). Only one deployment version of an app can be imported.
+3. **Release** the imported deployment and **install** it from the App catalog. If the app was built in a child CID, assign its roles inside that child CID.
+
 ```bash
 # Start a new local app from an existing deployment (clone has no --name flag)
 foundry apps clone --app-id <app-id> --deployment-version <version> -d ./new-app --no-git --no-prompt
@@ -194,6 +200,25 @@ The manifest `logo:` field is a relative path to a small square PNG, ~160x160, m
 - **A logo-only change will not deploy.** `foundry apps deploy` versions artifacts (functions, collections, UI pages, agents). If the diff from the last version contains only the logo image and/or manifest metadata with no artifact change, deploy fails with `no deployable artifacts found`. There is no `--force`. Bundle the logo with an artifact change, or include it in the first deploy.
 
 If a UI page displays the same logo, inline the SVG in the page markup rather than referencing the PNG by path. The page runs in a sandboxed iframe without `allow-same-origin` and cannot load an image file from outside its own `src/` directory.
+
+### App Docs
+
+An app's README, written in Markdown and deployed and released with the app. The manifest `docs:` block names the directory and entry file, plus the images the README uses, as in foundry-sample-scalable-rtr:
+
+```yaml
+docs:
+    path: app_docs
+    entrypoint: README.md
+    links:
+        - scalable-rtr-create-job.png
+```
+
+```bash
+foundry docs create --name README.md --no-prompt             # --name is the file name, with its extension
+foundry docs add --image-path scalable-rtr-create-job.png --no-prompt   # put the image in app_docs/ first
+```
+
+Reference an added image from the README by its file name, as in `![The Create Job wizard](scalable-rtr-create-job.png)`. The console's image upload takes JPG and PNG files up to 5 MB with alphanumeric names, and uploading a file with an existing name replaces it. SVG files are left out of every deploy (see **What the Deploy Packages**), so don't use them here.
 
 **Deleting an app:** `foundry apps delete --force-delete --no-prompt` removes the app from the cloud but keeps the local files. The `--local-files` flag *also* deletes the local manifest and app directory, so omit it unless you intend to erase the local project too.
 
@@ -328,6 +353,14 @@ Operational depth behind `SKILL.md` → App Creation Flow → Step 7.
 > **`foundry apps deploy --re-deploy` retries the latest failed deployment** (`--help`). It's for retrying that deployment, not for shipping a new edit: to test an edit, run a plain `foundry apps deploy`.
 
 **Patch releases update an installed app in place**; no reinstall. Enter or rotate API integration credentials, including for an integration added in a later patch, under **App catalog > the app > ⋮ > Modify settings**, which the App catalog lists for installed apps. In one observed edge case, an app installed without any settings showed only **Uninstall app** in ⋮; if that happens, a Major release's **Accept update** also shows the credential form. Don't reinstall; dependent workflows can break.
+
+**What install, update, and uninstall do** (App catalog):
+
+- **Updates by release type.** Minor and Patch releases update installed instances automatically. A Major release shows **Update available**, and the user accepts it with **Accept update**, reviews the release notes, and saves.
+- **An update can interrupt running jobs**, such as in-progress workflows, so let them finish first. Foundry warns about possible breaking changes but doesn't list the app's dependents.
+- **Uninstall keeps the data.** Collections, Falcon LogScale data, and anything else the app wrote stay. The app shows **Not installed** and can be installed again. Deleting the app also leaves that data in place.
+- **An app with dependencies can't be uninstalled** until they're resolved, and not every dependency is tracked, so uninstalling can still affect workflows that use the app.
+- Failed installs and updates show **Installation failed** or **Update failed**, with **Retry install** or **Retry update**.
 
 > **After an update, hard-refresh before you trust what you see.** The Falcon console iframe caches the built bundle, so a correctly released change can keep showing the old UI or logic until a hard refresh (Cmd/Ctrl+Shift+R). If a visual or behavioral change doesn't appear, hard-refresh first — do NOT re-deploy to "fix" it. Content-hashed asset names help, but the console shell still caches. To confirm the fix is in the package before assuming the deploy failed, use the `--diff-only` check under **Deploy never builds a UI** above.
 

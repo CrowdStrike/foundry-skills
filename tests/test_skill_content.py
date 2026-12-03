@@ -1444,3 +1444,29 @@ class TestOutsideWorkflows:
         assert "<definition-id>" in section
         assert not re.search(r"\bid: [0-9a-f]{32}\b", section), "a copied ID only works in the CID it came from"
         assert "from that output, not from this example" in section
+
+
+# ── App lifecycle: other CIDs, App Docs, install effects (development-workflow) ─
+
+class TestAppLifecycleReference:
+    """Sharing across CIDs, App Docs, and what install, update, and uninstall do."""
+
+    REF = "skills/development-workflow/references/advanced-patterns.md"
+
+    def test_other_cids_need_export_and_import(self):
+        content = _read_skill(self.REF)
+        assert "don't support Falcon Flight Control" in content
+        assert "15 MB" in content and "Major version `1.0.0`" in content
+        assert "in each CID separately" in content
+
+    def test_app_docs_commands_and_block(self):
+        content = _read_skill(self.REF)
+        assert "foundry docs create --name README.md --no-prompt" in content
+        assert "foundry docs add --image-path" in content and "app_docs/ first" in content
+        assert "entrypoint: README.md" in content
+
+    def test_install_update_uninstall_effects(self):
+        content = _read_skill(self.REF)
+        assert "Minor and Patch releases update installed instances automatically" in content
+        assert "An update can interrupt running jobs" in content
+        assert "Uninstall keeps the data." in content
