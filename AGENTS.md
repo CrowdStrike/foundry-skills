@@ -160,14 +160,14 @@ foundry agents delete --name "X" --no-prompt                                # De
 foundry knowledge-bases delete --name "X" --no-prompt                       # Delete knowledge base
 ```
 
-> **AI agents and knowledge bases:** subcommands are `create` and `delete` only — there is no `list` or `edit`. Build knowledge bases *before* the agents that reference them; `agents create` validates the references and fails otherwise. Agent exposure is set at create time with `--expose-charlotte-chat`, `--expose-agent-as-tool` (requires `--input-schema`), and `--expose-workflow-system-action`; only `model` and `tools` lack CLI flags. Hand-edit `manifest.yml` only for those, to add allowlisted `auth.scopes` names on a CLI older than 2.1.3, to remove declined or invalid scopes from `auth.scopes`, to rename a deployed knowledge base, or to add or remove RBAC permission keys in an artifact's `permissions:` list. See `ai-agents-development` and `security-patterns`.
+> **AI agents and knowledge bases:** subcommands are `create` and `delete` only — there is no `list` or `edit`. Build knowledge bases *before* the agents that reference them; `agents create` validates the references and fails otherwise. Agent exposure is set at create time with `--expose-charlotte-chat`, `--expose-agent-as-tool` (requires `--input-schema`), and `--expose-workflow-system-action`; only `model` and `tools` lack CLI flags. Hand-edit `manifest.yml` only under `development-workflow`'s hand-edit rule: the CLI owns `id`, `app_id`, `path`, `entrypoint`, and request/response schemas, and you change another field only when no CLI command sets it or the CLI rejects a valid value. The rule allows edits to set `model` and `tools`, to append a handler or its `workflow_integration`, to add allowlisted `auth.scopes` names on a CLI older than 2.1.3, to remove declined or invalid scopes from `auth.scopes`, to rename a deployed knowledge base, or to add or remove RBAC permission keys in an artifact's `permissions:` list. See `ai-agents-development` and `security-patterns`.
 
 ## Quality and Thoroughness
 
 When building Falcon Foundry apps, take your time and do each step thoroughly. Quality is more important than speed. Specifically:
 
 - Do not skip validation steps (validate early after API integrations and collections with `foundry apps validate --no-prompt`)
-- Do not skip the Vite `noAttr()` fix for UI pages - a blank page wastes more time than the 30 seconds to add it
+- Leave the React blueprint's `vite.config.js` as scaffolded. It already includes `noAttr()`, which Foundry's sandboxed iframe needs
 - Read each sub-skill's Common Pitfalls section before implementing that capability
 - Verify CLI commands succeed before moving to the next step - do not chain multiple scaffolding commands blindly
 

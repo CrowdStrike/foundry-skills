@@ -760,6 +760,8 @@ class TestLiveAppLessons:
         assert "Dependent artifact failed" in content
         assert "Delete the entry's `id` key" in content
         assert "sanitized new name" in content
+        assert "step 1 of **Reserved Names and Re-Provisioning**" in content, \
+            "the KB recipe is an instance of the reserved-name rule"
         assert "To change a KB's files, delete and re-create it" not in content, \
             "deleting and re-creating doesn't change a deployed KB's files"
         assert "To refresh it you must re-download and overwrite" not in content
@@ -818,13 +820,23 @@ class TestLiveAppLessons:
         assert "user not authorized to access the requested capability" in _read_skill(self.SECURITY)
 
     def test_manifest_hand_edit_exceptions_agree(self):
+        """One rule decides which manifest fields may be hand-edited; the other skills point to it."""
         workflow = _read_skill(self.WORKFLOW)
+        rule = "the CLI owns `id`, `app_id`, `path`, `entrypoint`, and request/response schemas"
+        assert rule in workflow
+        assert "only when no CLI command sets it or the CLI rejects a valid value" in workflow
         assert "adding allowlisted `auth.scopes` names on a CLI older than 2.1.3" in workflow
         assert "renaming a deployed KB" in workflow
         with open(os.path.join(_ROOT, "AGENTS.md")) as f:
             agents_md = f.read()
         assert "one sanctioned reason" not in agents_md
         assert "rename a deployed knowledge base" in agents_md
+        assert rule in agents_md
+        for path in ("skills/ai-agents-development/SKILL.md", "skills/functions-development/SKILL.md",
+                     "skills/workflows-development/SKILL.md"):
+            assert "`development-workflow`'s hand-edit rule" in _read_skill(path), path
+        assert "The complete list of allowed hand-edits" not in _read_skill("skills/ai-agents-development/SKILL.md"), \
+            "the rule, not a per-skill list, decides what may be hand-edited"
 
     def test_identity_and_status_codes(self):
         content = _read_skill(self.DEBUG)
@@ -1096,6 +1108,7 @@ class TestDebuggingRecovery:
         section = content[content.index("### Jammed Release Pipeline"):]
         assert "an app with the provided name already exists" in section
         assert "collections start empty" in section
+        assert "step 2 of Reserved Names and Re-Provisioning" in section
 
     def test_console_shell_noise(self):
         assert "deserializeSitemap" in _read_skill(self.SKILL)
@@ -1181,6 +1194,7 @@ class TestWorkflowRecoveryAndJoins:
     def test_sticky_409_recipe(self):
         content = _read_skill(self.SKILL)
         assert "rename to a brand-new unique name AND strip the `id`" in content
+        assert "step 1 of `development-workflow`'s Reserved Names and Re-Provisioning" in content
         assert "an added trigger parameter, or a rename" not in content, "a rename is the fix, not a trigger"
 
     def test_ancestor_rule_and_linearize_agree(self):
@@ -1579,3 +1593,31 @@ class TestCliDiagnostics:
         assert "`--verbose` is the CLI's one global flag" in content
         assert "foundry logging configure --enabled --level debug --no-prompt" in content
         assert "Remove those before you share a log" in content
+
+
+
+class TestReservedNames:
+    """One rule for re-provisioning: a deployed artifact's name stays reserved in its app_id."""
+
+    SKILL = "skills/development-workflow/SKILL.md"
+    PATTERNS = "skills/development-workflow/references/advanced-patterns.md"
+
+    def test_rule_is_stated_once_with_its_ladder(self):
+        assert "A deployed artifact's name stays reserved in its `app_id`" in _read_skill(self.SKILL)
+        patterns = _read_skill(self.PATTERNS)
+        section = patterns[patterns.index("## Reserved Names and Re-Provisioning"):]
+        assert "1. **New artifact name, no `id`.**" in section
+        assert "2. **New app.**" in section
+        for cost in ("installed again", "install settings entered again", "collections start empty"):
+            assert cost in section, cost
+
+    def test_recovery_sites_point_to_the_rule(self):
+        sites = [
+            "skills/debugging-workflows/SKILL.md",
+            "skills/workflows-development/SKILL.md",
+            "skills/collections-development/SKILL.md",
+            "skills/ai-agents-development/references/workflow-invocation.md",
+            "skills/ai-agents-development/references/knowledge-bases.md",
+        ]
+        for path in sites:
+            assert "Reserved Names and Re-Provisioning" in _read_skill(path), path

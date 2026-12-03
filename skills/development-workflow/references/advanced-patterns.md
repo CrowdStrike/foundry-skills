@@ -1,8 +1,8 @@
 # Advanced Patterns
 
-## Lifecycle Phases
+## Getting Started
 
-### Phase 0: CLI Prerequisite Check
+### CLI Prerequisite Check
 
 Before any Foundry work, verify the CLI is installed and authenticated:
 
@@ -23,59 +23,15 @@ foundry profile list --no-prompt   # first line shows the active profile
 #   foundry login  (interactive — opens browser)
 ```
 
-### Phase 1: Discovery
-- Profile setup and environment validation
-- Requirements gathering and capability mapping
-- Template selection based on app type
+### Scaffolding Rules
 
-### Phase 2: Scaffolding (CLI-First)
-
-**CRITICAL: Use CLI scaffolding commands first, even when using superpowers planning skills.** If an external planning skill (e.g., `superpowers:writing-plans` or `superpowers:subagent-driven-development`) generates a plan, the plan's tasks MUST use CLI commands for scaffolding. Do not manually create manifest.yml, workflow YAML shells, or UI boilerplate that the CLI can generate.
-
-Use CLI scaffolding commands to generate artifacts. The CLI creates directories, copies files, and updates manifest.yml with generated IDs. **Write spec/schema files to `/tmp/` first** — the CLI copies them into the project. Hand-write only what the CLI cannot generate (workflow YAML content, OpenAPI spec JSON, UI component code, collection schema JSON, Foundry-specific OpenAPI annotations like `x-cs-operation-config`).
-
-> **Note:** OAuth scopes are auto-managed by the platform for CLI-created artifacts. Do NOT manually add scopes like `api-integrations:read` to `manifest.yml` — Foundry handles permissions for its own artifacts automatically. Only use `foundry auth scopes add` for additional Falcon Platform API scopes (e.g., `devices:read`, `detects:read`) not covered by the scaffolded capabilities.
-
-### Phase 3: Development
-- **MANDATORY sub-skill delegation** for all capability development
-- `foundry ui run` state management across development sessions
-- Continuous manifest.yml coordination and validation
-
-### Phase 4: Integration
-- Manifest validation and testing
-- End-to-end testing patterns
-- `foundry apps deploy` for cloud testing
-
-### Phase 5: Release
-- Cloud environment testing
-- `foundry apps release` to catalog
-- Documentation and handoff
+- Use the CLI's `create` commands for every artifact, even when a planning skill such as `superpowers:writing-plans` writes the plan. Hand-write only what the CLI can't generate: workflow YAML content, OpenAPI specs, UI component code, collection schemas, and annotations like `x-cs-operation-config`.
+- Don't add scopes for the app's own artifacts (`api-integrations:read` and the like) to `manifest.yml`. Foundry manages those. Use `foundry auth scopes add` only for Falcon API scopes the code calls, such as `devices:read`.
+- Don't write an OpenAPI spec from scratch. Ask whether the user has one, search locally, or download it from the vendor, then let the `api-integrations` skill adapt it.
 
 ## Manifest Coordination Patterns
 
-**Manifest-First Development (MANDATORY):**
-1. Define all capabilities in manifest.yml BEFORE implementation
-2. Specify permissions, routes, and dependencies upfront
-3. Validate manifest before starting capability development
-4. Update manifest immediately when adding capabilities
-
-**Schema-Driven Coordination:**
-- Collections define data contracts for all capabilities
-- Functions reference collection schemas in TypeScript/Go types
-- UI components use generated types from schemas
-- Workflows access collections through validated operations
-
-**Permission Coordination:**
-- UI extensions declare required Falcon API scopes
-- Functions request minimal necessary permissions
-- Workflows inherit permissions from component capabilities
-- RTR scripts specify endpoint access requirements
-
-**Dependency Resolution:**
-- Collections MUST exist before functions that use them
-- Functions MUST exist before workflows that call them
-- UI MUST exist before workflows that display results
-- API integrations MUST exist before capabilities that consume them
+The CLI writes `manifest.yml`: each `create` command adds its capability, and deploy writes the IDs back. Follow **Manifest Coordination** in `SKILL.md` for the few fields to edit by hand. Create capabilities in the Step 5 order, so each one exists before the capability that uses it: collections before the functions that read them, functions before the workflows that call them, knowledge bases before agents, and API integrations before anything that calls them.
 
 **Continuous Validation:**
 - Use `npx @redocly/cli lint` to validate OpenAPI specs — do NOT use Python, Ruby, or other language-specific YAML parsers
@@ -92,8 +48,7 @@ Use CLI scaffolding commands to generate artifacts. The CLI creates directories,
 - Verify manifest.yml exists: `ls manifest.yml`
 
 **Foundry Profile State:** CLI authentication and environment
-- Check current profile: `foundry profile list`
-- Check active profile: `foundry profile list`
+- Check profiles: `foundry profile list --no-prompt` (the first line is the active one)
 - Switch if needed: `foundry profile activate --name <profile-name>`
 
 **Development Server State:** UI serving for local development
@@ -104,7 +59,6 @@ Use CLI scaffolding commands to generate artifacts. The CLI creates directories,
 
 **Build State:** Asset compilation and deployment readiness
 - Track dependency changes: monitor `package.json` / `go.mod` modifications
-- Rebuild on schema changes: collections affect TypeScript types
 
 ## App Lifecycle Operations
 
@@ -224,46 +178,19 @@ Reference an added image from the README by its file name alone (`scalable-rtr-c
 
 **Deploying a deleted app again from the same directory:**
 
-- Strip the `id` and `app_id` keys first, with the same `yq` command as Multi-Cloud Deployment in `SKILL.md`. With the old IDs, `foundry apps validate` refuses collections that "existed previously, but were deleted".
+- Strip the `id` and `app_id` keys first, with the same `yq` command as Multi-Cloud Deployment in `SKILL.md`. With the old IDs, `foundry apps validate` refuses collections that "existed previously, but were deleted". The deleted app keeps its name (see Reserved Names and Re-Provisioning below).
 - Version numbers come from the cloud: each deploy takes the next number for its change type, failed deploys included, and no flag sets one. For the new app they start over, so the first `--change-type Minor` deploy is `v0.1.0`.
 - Objects the old app created through Falcon APIs are separate tenant objects and outlive it. Examples: dashboards, saved searches, and Falcon Next-Gen SIEM persisted aggregations, which keep running and storing data. Clean them up before you delete the app, or in the console afterward.
 
-## Session Handoff
-
-When transferring Foundry development between sessions, preserve:
-- Current foundry profile and authentication status
-- Development server state (`foundry ui run` status and port)
-- Current working directory and manifest.yml validation state
-- Last deployment status and environment
-- Capability development progress per sub-skill
-- OAuth scope conflicts and resolution decisions
-
-## Implementation Planning
-
-Before implementing Foundry capabilities, plan the following:
-
-1. **Manifest dependency ordering**: Collections before functions that use them, functions before workflows that call them, UI after backend capabilities are ready
-2. **OAuth scope inventory**: List all required scopes across capabilities; request minimal permissions
-3. **Capability mapping**: Map each requirement to the correct sub-skill (UI, Collections, Functions, Workflows, API Integration)
-4. **CLI state requirements**: Identify which profiles, environments, and development servers are needed
-
-### Execution Checkpoints
+## Execution Checkpoints
 
 Between capability phases, verify:
-- `foundry ui run` reflects latest manifest changes (restart if permissions changed)
-- Tests pass for completed capabilities before starting dependent ones
+- `foundry ui run` reflects the latest manifest changes (restart it if permissions changed)
+- Tests pass for completed capabilities before starting the ones that depend on them
 
-## OpenAPI Spec Sourcing
+## Workflow Action IDs
 
-**NEVER write OpenAPI specs from scratch.** When users need API integrations, ask first if they have an existing spec or know where to download one. Search locally, download from the vendor's GitHub/docs, or trim a large spec to the needed operations. The api-integrations sub-skill handles all spec preparation including Foundry-specific server variable fixes and `x-cs-operation-config` annotations.
-
-## Workflow YAML Action ID Patterns
-
-For action IDs in workflow YAML, use the `api_integrations.{name}.{operationId}` pattern for API integration operations. Do NOT guess platform action docIDs (e.g., `send_email`, `log`). Look up platform action IDs with `foundry workflows actions view --name "..." --no-prompt` and keep `provision_on_install: true`. Only when an action ID can't be found, set `provision_on_install: false` and add a TODO comment so the user configures that action in the Falcon console's App Builder (see `workflows-development`).
-
-## Deployment Nuance
-
-`foundry apps deploy` requires `--change-type` and `--change-log`. `foundry apps release` requires `--deployment-id`, `--change-type`, and `--notes` (release notes must be 10 to 1000 characters). `--no-prompt` is a per-command flag, not a global one (the only global flag is `--verbose`); both commands list it in `--help`, so pass it to both.
+Use `api_integrations.{name}.{operationId}` for an API integration's operations. Don't guess platform action IDs such as `send_email`. Look them up with `foundry workflows actions view --name "..." --no-prompt` and keep `provision_on_install: true`. If an action can't be found, set `provision_on_install: false` and add a TODO so the user configures it in App Builder (see `workflows-development`). `--no-prompt` is a flag on each command, not a global one (the only global flag is `--verbose`).
 
 ## Testing an Existing App Locally
 
@@ -399,3 +326,10 @@ To deploy the same app to multiple clouds (US-1, US-2, US-3, EU-1, etc.):
 5. **Wait for propagation** — installation may take several minutes before the page URL becomes accessible. A 404 on `/api2/ui-extensions/entities/pages/v1` immediately after install is normal; retry after a few minutes.
 
 **Important:** Back up your manifest before stripping IDs if you want to preserve the original cloud's IDs: `cp manifest.yml manifest.yml.backup`
+
+## Reserved Names and Re-Provisioning
+
+A deployed artifact's name stays reserved in its `app_id`. Deleting the artifact, removing it from the manifest, or deleting it in the console doesn't free the name, and an artifact that failed to deploy keeps it too. So a failed or deleted artifact can't come back under the same name and ID. The same holds for the app's own name, which the old app keeps after you delete it. When a deploy fails this way, work down two steps:
+
+1. **New artifact name, no `id`.** Give the one artifact a name it has never used, delete its `id` key from `manifest.yml`, and deploy, so Foundry provisions it fresh and writes a new `id` back (commit it). Change anything that refers to it by name: a workflow YAML's `name:`, a UI `WORKFLOW_NAME` constant, an agent's `knowledge_bases`. Doing only one of the two still collides. This is the fix for a workflow's sticky `409` (see `workflows-development`) and for changing a deployed knowledge base's files (see `ai-agents-development`'s `references/knowledge-bases.md`). The old artifact stays in the tenant as an unreferenced orphan.
+2. **New app.** When the failure blocks the whole app, step 1 can't help: `Dependent artifact failed (400)` on every later deploy, a release stuck "In progress" with later releases behind it, or a collection name that "existed previously, but was deleted" in this `app_id`. Strip every `id` and `app_id` with the `yq` command in Multi-Cloud Deployment above, give the app a new `name`, and cold-deploy. Before you do, tell the user what it costs: the new app has to be installed again, its install settings entered again, and its collections start empty, while existing installs and their data stay with the old app.
