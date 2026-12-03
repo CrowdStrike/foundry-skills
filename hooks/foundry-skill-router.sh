@@ -93,6 +93,13 @@ case "$HOOK_EVENT" in
     USER_PROMPT=$(echo "$INPUT" | jq -r '.prompt // .user_prompt // empty')
     PROMPT_LOWER=$(echo "$USER_PROMPT" | tr '[:upper:]' '[:lower:]')
 
+    # Every noun, CLI command, and skill phrase below contains one of these
+    # words, so a prompt without them can't match.
+    case "$PROMPT_LOWER" in
+      *foundry*|*falcon*|*crowdstrike*) ;;
+      *) exit 0 ;;
+    esac
+
     FOUNDRY_MATCH=false
 
     # Require an action verb + Foundry noun to detect real development intent.

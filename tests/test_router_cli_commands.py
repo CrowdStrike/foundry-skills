@@ -83,3 +83,13 @@ def test_inline_tree_matches_installed_cli():
     live = {cmd: sorted(_help_commands(cmd)) for cmd in _help_commands() if cmd not in skip}
     assert live == {cmd: sorted(subs) for cmd, subs in CLI_213.items()}, \
         "the CLI's commands changed: update CLI_213 and CLI_COMMANDS in foundry-skill-router.sh"
+
+
+def test_every_router_phrase_passes_the_early_exit():
+    """The router exits early unless a prompt names foundry, falcon, or crowdstrike."""
+    with open(ROUTER, encoding="utf-8") as f:
+        source = f.read()
+    nouns = re.search(r'NOUNS="([^"]+)"', source).group(1).split("|")
+    gate = re.compile(r"foundry|falcon|crowdstrike")
+    assert all(gate.search(noun) for noun in nouns), [n for n in nouns if not gate.search(n)]
+    assert "*foundry*|*falcon*|*crowdstrike*" in source
