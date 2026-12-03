@@ -44,7 +44,8 @@ from falconpy import FoundryLogScale
 
 def query_logscale_sync(query_string, repo="search-all", start="24h", end="now"):
     logscale = FoundryLogScale()
-    response = logscale.execute_dynamic(repo_or_view=repo,
+    response = logscale.execute_dynamic(mode="sync",
+                                        repo_or_view=repo,
                                         search_query=query_string,
                                         start=start,
                                         end=end)
@@ -116,8 +117,15 @@ def upload_lookup(csv_path, repo="search-all"):
 
 **Store in collection:**
 ```python
+import hashlib
+import json
 import os
 from falconpy import CustomStorage
+
+
+def _stable_key(record) -> str:
+    # Python randomizes str hashes per process, so hash() would give a re-run new keys
+    return hashlib.sha256(json.dumps(record, sort_keys=True).encode()).hexdigest()
 
 
 def _app_headers() -> dict:
@@ -132,7 +140,7 @@ def store_results(results, collection_name):
     for record in results:
         custom_storage.PutObject(body=record,
                                  collection_name=collection_name,
-                                 object_key=record.get("id", str(hash(str(record)))))
+                                 object_key=record.get("id") or _stable_key(record))
 ```
 
 **Workflow: Event Query → Lookup File (CEL expression):**
@@ -158,7 +166,7 @@ actions:
 - **Clean up `/tmp` in `finally` blocks.** Foundry function containers persist `/tmp` across invocations. Leaked files cause disk pressure and stale data.
 - **Large lookup files:** rebuilding and re-uploading a whole large file on every run is slow and memory-heavy. For large or growing exports, write only new or changed rows in bounded batches and merge them with `NGSIEM.update_lookup_file_entries()` (`update_mode="update"` with key columns), which needs `ngsiem-lookup-files:write`. Uploads are also rate limited to 5 per 30 seconds.
 - **`mode="sync"` vs `mode="async"`:** Sync blocks until results return (fast for <10K events). Async returns a job ID for polling (required for large/slow queries).
-- **Scope requirements:** [foundry-sample-logscale](https://github.com/CrowdStrike/foundry-sample-logscale) declares `app-logs:read` and `app-logs:write` for `FoundryLogScale`. The Tech Hub post asks for `humio-auth-proxy:read`, and [foundry-sample-anomali-threatstream](https://github.com/CrowdStrike/foundry-sample-anomali-threatstream) declares both. `NGSIEM.upload_file()` needs `humio-auth-proxy:write`, and `update_lookup_file_entries()` also needs `ngsiem-lookup-files:write`.
+- **Scope requirements:** `FoundryLogScale` needs `app-logs:write` for `execute_dynamic` and `app-logs:read` for `get_search_results`, as [foundry-sample-logscale](https://github.com/CrowdStrike/foundry-sample-logscale) declares. `humio-auth-proxy:read`, which the Tech Hub post names, covers the NGSIEM `/humio/` calls, so declaring only it gives a `403` from `execute_dynamic`. `NGSIEM.upload_file()` needs `humio-auth-proxy:write`, and `update_lookup_file_entries()` also needs `ngsiem-lookup-files:write`.
 - **Workflow "Output files only":** If set to `true`, JSON result fields are empty — downstream actions can only use the CSV file. Set to `false` to preserve both.
 - **Live enrichment after upload:** Use `| match(file="export.csv", field=ComputerName)` in LogScale queries to join lookup columns to matching events.
 - **Collection writes are individual** — `PutObject` handles one record at a time. For bulk inserts, iterate. Consider batching in a function rather than doing one-per-workflow-step.
