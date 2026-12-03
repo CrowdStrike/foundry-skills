@@ -19,6 +19,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 ### Fixed
 
 - **Orphaned app agents can't be deleted by hand** — `ai-agents-development` said to delete an agent orphaned by `foundry agents delete` in the AgentWorks console. While the app exists the orphan stays app-owned: the console has no Delete, **Disable agent** returns `400`, and the AgentWorks API returns `400` code `1012` "Foundry app attribution mismatch". The skill now says so, notes that removing the whole `ai` block orphans agents the same way, and gives the real options: leave the orphan, ask CrowdStrike support, or `foundry apps delete`. `manifest-schema.md` notes that app ownership outlives the manifest entry.
+- **US-GOV-2 API URL** — `action_search.py` and `upgrade_manifest.py` map a profile's `us-gov-2` region to `https://api.us-gov-2.crowdstrike.mil`, the base URL FalconPy and the docs give, and the manual fallback in `action-discovery.md` lists US-GOV-2. A test checks each script's region map against FalconPy.
 - **Guessed FalconPy method names** — an agent called `ContentUpdatePolicies.query_combined_policies()`, which doesn't exist (the method is `query_policies_combined`). The app passed validate, but every call would fail with `AttributeError`. `functions-falcon-api` now says to check a method exists with `dir()` before calling it.
 
 ## [1.7.1] - 2026-11-10
