@@ -155,6 +155,24 @@ get_cost() {
     "$log_file" 2>/dev/null || echo "null"
 }
 
+# List the plugin's own hook blocks in a run, one reason per line. A hook that
+# denies a tool call shows up as an error tool_result whose text is
+# "<Event>:<Tool> hook error: BLOCKED: <reason>"; every deny this plugin's hooks
+# emit starts with "BLOCKED:", which keeps other tool errors out. Each line is
+# the reason's first line, so a run that keeps hitting the same block repeats it.
+list_hook_blocks() {
+  local log_file="$1"
+  [ -f "$log_file" ] || return 0
+  jq -rRs '
+    [split("\n")[] | fromjson? | objects | select(.type=="user")
+     | .message.content[]? | objects
+     | select(.type=="tool_result" and .is_error==true)
+     | (if (.content|type)=="string" then .content
+        else ([.content[]? | objects | .text // empty] | join("\n")) end)
+     | (capture("hook error: BLOCKED: (?<r>[^\n]*)") // empty).r] | .[]
+  ' "$log_file" 2>/dev/null || true
+}
+
 # List the reference docs a run read, one name per line, each listed once. The
 # agent reads them with the Read tool or with cat/sed/grep in Bash, so count
 # both: Read paths under references/, references/<name>.md paths in Bash
@@ -719,6 +737,7 @@ SKILLS_JSON=""
 LSP_JSON=""
 ANTI_PATTERN_COUNTS=""
 SPEC_QUALITY_COUNTS=""
+HOOK_BLOCK_COUNTS=""
 for i in $(seq 1 $RUNS); do
   LOG_FILE="$BASE_DIR/run-$i.log"
   TEXT_FILE="$BASE_DIR/run-$i.text"
@@ -796,6 +815,11 @@ for i in $(seq 1 $RUNS); do
     done
   fi
   SPEC_QUALITY_COUNTS="${SPEC_QUALITY_COUNTS}${SQ_COUNT}${SEP}"
+
+  # A run that had to work around one of our own hooks is a problem even when it
+  # deploys, so count the blocks separately from anti-patterns.
+  HB_COUNT=$(list_hook_blocks "$LOG_FILE" | grep -c . || true)
+  HOOK_BLOCK_COUNTS="${HOOK_BLOCK_COUNTS}${HB_COUNT:-0}${SEP}"
 done
 
 RESULTS_JSON=$(cat <<ENDJSON
@@ -818,7 +842,8 @@ ${SKILLS_JSON}  },
   "lsp_calls": {
 ${LSP_JSON}  },
   "anti_pattern_counts": [${ANTI_PATTERN_COUNTS}],
-  "spec_quality_counts": [${SPEC_QUALITY_COUNTS}]
+  "spec_quality_counts": [${SPEC_QUALITY_COUNTS}],
+  "hook_block_counts": [${HOOK_BLOCK_COUNTS}]
 }
 ENDJSON
 )
@@ -848,6 +873,7 @@ if [ -n "$BASELINE_FILE" ]; then
   B_AVG_AP=$(jq -r '[.anti_pattern_counts[]] | add / length' "$BASELINE_FILE" 2>/dev/null || echo "?")
   B_AVG_SQ=$(jq -r '[.spec_quality_counts[]] | add / length' "$BASELINE_FILE" 2>/dev/null || echo "?")
   B_REF_RUNS=$(jq -r '[.reference_reads | to_entries[] | select(.value | length > 0)] | length' "$BASELINE_FILE" 2>/dev/null || echo "?")
+  B_HB_RUNS=$(jq -r 'if .hook_block_counts then [.hook_block_counts[] | select(. > 0)] | length else "?" end' "$BASELINE_FILE" 2>/dev/null || echo "?")
   B_AVG_ELAPSED=$(jq -r 'if .elapsed then [.elapsed[].seconds] | add / length | floor else "?" end' "$BASELINE_FILE" 2>/dev/null || echo "?")
 
   B_AVG_COST=$(jq -r '[.tokens[].cost_usd | select(. != null)] | if length > 0 then add / length * 100 | round / 100 else "?" end' "$BASELINE_FILE" 2>/dev/null || echo "?")
@@ -859,6 +885,7 @@ if [ -n "$BASELINE_FILE" ]; then
   C_AVG_AP=$(echo "$RESULTS_JSON" | jq -r '[.anti_pattern_counts[]] | add / length' 2>/dev/null || echo "?")
   C_AVG_SQ=$(echo "$RESULTS_JSON" | jq -r '[.spec_quality_counts[]] | add / length' 2>/dev/null || echo "?")
   C_REF_RUNS=$(echo "$RESULTS_JSON" | jq -r '[.reference_reads | to_entries[] | select(.value | length > 0)] | length' 2>/dev/null || echo "?")
+  C_HB_RUNS=$(echo "$RESULTS_JSON" | jq -r '[.hook_block_counts[] | select(. > 0)] | length' 2>/dev/null || echo "?")
   C_AVG_ELAPSED=$(echo "$RESULTS_JSON" | jq -r 'if .elapsed then [.elapsed[].seconds] | add / length | floor else "?" end' 2>/dev/null || echo "?")
 
   printf "  %-24s %-15s %-15s\n" "" "Baseline" "Current"
@@ -884,6 +911,7 @@ if [ -n "$BASELINE_FILE" ]; then
   printf "  %-24s %-15s %-15s\n" "Avg anti-patterns/run" "$B_AVG_AP" "$C_AVG_AP"
   printf "  %-24s %-15s %-15s\n" "Avg spec quality/run" "$B_AVG_SQ" "$C_AVG_SQ"
   printf "  %-24s %-15s %-15s\n" "Runs w/ ref reads" "$B_REF_RUNS" "$C_REF_RUNS"
+  printf "  %-24s %-15s %-15s\n" "Runs blocked by a hook" "$B_HB_RUNS" "$C_HB_RUNS"
 
   # A baseline saved before tokens came from the result event summed
   # per-message usage, which double-counts, so its tokens can't be compared.
