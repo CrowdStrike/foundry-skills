@@ -41,6 +41,8 @@ jobs:
         run: ./test-cursor-plugin-stash.sh
       - name: Run A/B scoring tests
         run: ./test-skill-scoring.sh
+      - name: Run verify-apps tests
+        run: ./test-verify-apps.sh
 
   validate:
     runs-on: ubuntu-latest
