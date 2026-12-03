@@ -163,9 +163,10 @@ When a released UI fix doesn't show, don't diagnose it from the running app alon
 
 ```bash
 foundry version         # Check CLI version
-foundry profile list    # Check available profiles
-foundry profile list  # The first line shows the active profile
+foundry profile list    # The first line shows the active profile
 ```
+
+For more detail on a failing command, add `--verbose` or check the CLI log file: [references/cli-diagnostics.md](references/cli-diagnostics.md).
 
 ### Step 2: Authentication
 
@@ -239,10 +240,6 @@ active_profile: ci-profile
 ### Command Hangs Waiting for Input
 
 Add `--no-prompt` to prevent interactive prompts. Nearly all commands support it: `apps create`, `apps validate`, `apps deploy`, `apps release`, `apps delete` (also needs `--force-delete`), `functions create`, `collections create`, `ui pages create`, `ui extensions create`, `rtr-scripts create`, `profile create`, `profile delete`, `workflows create`, and `api-integrations create`. Provide all required flags explicitly — run `foundry <command> --help` to identify them.
-
-### Auth Works Locally but Fails in CI
-
-The CI environment has no `~/.config/foundry/configuration.yml`. Set environment variables in CI pipeline configuration — they override local config.
 
 ## Common Issue Patterns
 

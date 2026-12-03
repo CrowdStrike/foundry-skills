@@ -1444,3 +1444,21 @@ class TestOutsideWorkflows:
         assert "<definition-id>" in section
         assert not re.search(r"\bid: [0-9a-f]{32}\b", section), "a copied ID only works in the CID it came from"
         assert "from that output, not from this example" in section
+
+
+# ── CLI diagnostics (debugging-workflows) ───────────────────────────────────
+
+class TestCliDiagnostics:
+    """--verbose and the CLI log file are documented, and the skill points to them."""
+
+    SKILL = "skills/debugging-workflows/SKILL.md"
+    REF = "skills/debugging-workflows/references/cli-diagnostics.md"
+
+    def test_skill_points_to_the_reference(self):
+        assert "references/cli-diagnostics.md" in _read_skill(self.SKILL)
+
+    def test_verbose_and_logging_configure(self):
+        content = _read_skill(self.REF)
+        assert "`--verbose` is the CLI's one global flag" in content
+        assert "foundry logging configure --enabled --level debug --no-prompt" in content
+        assert "Remove those before you share a log" in content
