@@ -294,6 +294,12 @@ foundry agents create --name "My Agent" --description "desc" \
   --system-prompt /tmp/system_prompt.md \
   --knowledge-bases "Runbook Docs" --expose-charlotte-chat --no-prompt
 
+# 6b. RTR scripts and saved searches, before the workflows that call them.
+#     Always pass --query-path: without it, saved-searches create opens an editor.
+#     See workflows-development's references/rtr-scripts-and-saved-searches.md.
+foundry rtr-scripts create --name "check_host" --platform Windows --description "desc" --wf-expose --no-prompt
+foundry saved-searches create --name "My Query" --query-path /tmp/query.txt --wf-expose --no-prompt
+
 # 7. Workflows — MUST load workflows-development sub-skill before writing the spec file.
 #    After agents, so a workflow can call one by its ai_agents.<name> alias.
 foundry workflows create --name "My Workflow" --spec /tmp/My_workflow.yml --no-prompt

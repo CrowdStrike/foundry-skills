@@ -166,6 +166,8 @@ MATCH_PROMPTS=(
   "Can you set up a Foundry app with a data store for investigation notes?"
   "audit my foundry app for anti-patterns"
   "review this Falcon Foundry app before I deploy it"
+  "add a Foundry RTR script that checks a registry key"
+  "why does foundry saved-searches create hang?"
 )
 
 MATCH_NAMES=(
@@ -185,6 +187,8 @@ MATCH_NAMES=(
   "1.14 two-word verb (set up a foundry app)"
   "1.17 audit verb (audit my foundry app)"
   "1.18 review verb (review this falcon foundry app)"
+  "1.19 foundry rtr script noun"
+  "1.20 explicit CLI command (foundry saved-searches)"
 )
 
 for i in "${!MATCH_PROMPTS[@]}"; do

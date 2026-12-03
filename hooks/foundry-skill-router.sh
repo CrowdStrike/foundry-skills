@@ -101,7 +101,7 @@ case "$HOOK_EVENT" in
     # fixes one thing and mentions Falcon Foundry later in the sentence doesn't match,
     # while "connect the OpenRouter API to a Foundry app" still does.
     VERBS="create|build|set up|make|need|want|write|connect|deploy|release|scaffold|add|update|fix|debug|configure|audit|review|scan"
-    NOUNS="foundry app|foundry function|foundry collection|foundry workflow|foundry ui|foundry page|foundry api|falcon foundry|falcon app|crowdstrike app|foundry extension|foundry agent|foundry knowledge base"
+    NOUNS="foundry app|foundry function|foundry collection|foundry workflow|foundry ui|foundry page|foundry api|falcon foundry|falcon app|crowdstrike app|foundry extension|foundry agent|foundry knowledge base|foundry rtr script|foundry saved search"
     GAP="([[:space:]]+[^[:space:]]+){0,5}[[:space:]]+"
 
     if echo "$PROMPT_LOWER" | grep -qE "\b(${VERBS})\b${GAP}(${NOUNS})"; then
@@ -121,7 +121,7 @@ case "$HOOK_EVENT" in
 
     # Explicit CLI commands always trigger
     for cmd in "foundry apps create" "foundry apps deploy" "foundry apps release" \
-               "foundry apps run" "foundry login"; do
+               "foundry apps run" "foundry login" "foundry rtr-scripts" "foundry saved-searches"; do
       if echo "$PROMPT_LOWER" | grep -qF "$cmd"; then
         FOUNDRY_MATCH=true
         break

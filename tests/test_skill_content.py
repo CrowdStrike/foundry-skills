@@ -1444,3 +1444,40 @@ class TestOutsideWorkflows:
         assert "<definition-id>" in section
         assert not re.search(r"\bid: [0-9a-f]{32}\b", section), "a copied ID only works in the CID it came from"
         assert "from that output, not from this example" in section
+
+
+# ── RTR scripts and saved searches (workflows-development) ──────────────────
+
+class TestRtrScriptsAndSavedSearches:
+    """RTR scripts and saved searches have a reference, and the pointers to it resolve."""
+
+    REF = "skills/workflows-development/references/rtr-scripts-and-saved-searches.md"
+    WORKFLOWS = "skills/workflows-development/SKILL.md"
+    ORCHESTRATOR = "skills/development-workflow/SKILL.md"
+
+    def test_workflows_skill_points_at_the_reference(self):
+        content = _read_skill(self.WORKFLOWS)
+        assert "references/rtr-scripts-and-saved-searches.md" in content
+        assert "investigation-pipeline" not in content, "workflow-examples.md has no investigation pipeline"
+
+    def test_orchestrator_routes_both_artifacts(self):
+        assert "RTR script, saved search → workflows-development" in _read_skill(self.ORCHESTRATOR)
+
+    def test_rtr_action_and_output_paths(self):
+        content = _read_skill(self.REF)
+        assert "id: rtr_scripts.check_registry" in content
+        assert ".RTR.App_check_registry." in content
+        assert "$args[0]" in content
+
+    def test_reserved_names_documented(self):
+        content = _read_skill(self.REF)
+        assert "`device_id`" in content and "`stdout`" in content
+
+    def test_saved_search_create_warns_about_the_editor(self):
+        content = _read_skill(self.REF)
+        assert "Always pass `--query-path`" in content
+        assert "--query-path" in _read_skill("skills/development-workflow/references/advanced-patterns.md")
+
+    def test_unknown_saved_search_action_id_is_not_invented(self):
+        content = _read_skill(self.REF)
+        assert "id: saved_searches." not in content and "id: logscale." not in content

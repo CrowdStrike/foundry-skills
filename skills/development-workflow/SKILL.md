@@ -39,7 +39,7 @@ Audit an existing app for anti-patterns
 
 Add a capability to an existing app
 ├── API integration       → api-integrations
-├── Workflow              → workflows-development
+├── Workflow, RTR script, saved search → workflows-development
 ├── UI page/extension     → ui-development
 ├── Function              → functions-development
 ├── Collection            → collections-development
