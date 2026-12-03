@@ -1306,6 +1306,31 @@ JSON=$(jq -n '{hook_event_name: "PreToolUse", tool_name: "Bash", tool_input: {co
 OUTPUT=$(FOUNDRY_SKIP_NAME_CONFIRM=1 run_hook "$GUARD" "$JSON")
 assert_empty "$OUTPUT" "6.18 ui extensions create with --sockets → pass"
 
+# 6.18k — every problem in one call comes back in one advisory, as one JSON object
+cleanup
+JSON=$(jq -n '{hook_event_name: "PreToolUse", tool_name: "Bash", tool_input: {command: "foundry ui extensions create --name my-ext --from-template React"}}')
+OUTPUT=$(run_hook "$GUARD" "$JSON")
+assert_contains "$OUTPUT" "missing --no-prompt" "6.18k missing --no-prompt and --sockets → names --no-prompt"
+assert_contains "$OUTPUT" "missing --sockets" "6.18k missing --no-prompt and --sockets → names --sockets"
+assert_equal "$(printf '%s' "$OUTPUT" | jq -s 'length')" "1" "6.18k two messages → one JSON object"
+LAST=$(printf '%s' "$OUTPUT" | jq -r '.hookSpecificOutput.additionalContext' | awk 'NF{l=$0} END{print l}')
+assert_contains "$LAST" "STOP — Confirm the resource name" "6.18k name confirmation comes last"
+
+# 6.18l — agents create reminders: build order with --knowledge-bases, prompt fallback with --system-prompt
+cleanup
+JSON=$(jq -n '{hook_event_name: "PreToolUse", tool_name: "Bash", tool_input: {command: "foundry agents create --name \"Triage Agent\" --system-prompt /tmp/p.md --no-prompt"}}')
+OUTPUT=$(FOUNDRY_SKIP_NAME_CONFIRM=1 run_hook "$GUARD" "$JSON")
+assert_contains "$OUTPUT" "falls back to treating its value as inline prompt text" "6.18l --system-prompt alone → fallback note"
+assert_not_contains "$OUTPUT" "Build order reminder" "6.18l no --knowledge-bases → no build order reminder"
+
+JSON=$(jq -n '{hook_event_name: "PreToolUse", tool_name: "Bash", tool_input: {command: "foundry agents create --name \"Triage Agent\" --knowledge-bases \"Runbook Docs\" --no-prompt"}}')
+OUTPUT=$(FOUNDRY_SKIP_NAME_CONFIRM=1 run_hook "$GUARD" "$JSON")
+assert_contains "$OUTPUT" "Build order reminder" "6.18l --knowledge-bases → build order reminder"
+
+JSON=$(jq -n '{hook_event_name: "PreToolUse", tool_name: "Bash", tool_input: {command: "foundry agents create --name \"Tool Agent\" --expose-agent-as-tool --no-prompt"}}')
+OUTPUT=$(FOUNDRY_SKIP_NAME_CONFIRM=1 run_hook "$GUARD" "$JSON")
+assert_contains "$OUTPUT" "requires --input-schema" "6.18l --expose-agent-as-tool without --input-schema → advisory"
+
 # 6.18a — foundry ui extensions create with invalid socket ID → advisory
 cleanup
 JSON=$(jq -n '{hook_event_name: "PreToolUse", tool_name: "Bash", tool_input: {command: "foundry ui extensions create --name my-ext --from-template React --sockets \"activity.hosts.details\" --no-prompt"}}')
