@@ -19,6 +19,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 ### Fixed
 
 - **Orphaned app agents can't be deleted by hand** — `ai-agents-development` said to delete an agent orphaned by `foundry agents delete` in the AgentWorks console. While the app exists the orphan stays app-owned: the console has no Delete, **Disable agent** returns `400`, and the AgentWorks API returns `400` code `1012` "Foundry app attribution mismatch". The skill now says so, notes that removing the whole `ai` block orphans agents the same way, and gives the real options: leave the orphan, ask CrowdStrike support, or `foundry apps delete`. `manifest-schema.md` notes that app ownership outlives the manifest entry.
+- **`FoundryLogScale` can search** — `functions-falcon-api` said the class has no search methods, but FalconPy has `execute` for the app's saved searches and `execute_dynamic` for ad hoc queries. The class note now names them and keeps `NGSIEM` as the verified search pattern.
 - **Guessed FalconPy method names** — an agent called `ContentUpdatePolicies.query_combined_policies()`, which doesn't exist (the method is `query_policies_combined`). The app passed validate, but every call would fail with `AttributeError`. `functions-falcon-api` now says to check a method exists with `dir()` before calling it.
 
 ## [1.7.1] - 2026-11-10
