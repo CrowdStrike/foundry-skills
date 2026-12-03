@@ -78,7 +78,9 @@ Example:
 
 # Load no user, project, or local settings. Otherwise each trial inherits the developer's
 # CLAUDE.md, installed plugins, hooks, and MCP servers, and results depend on whose machine ran them.
-ISOLATED=(--setting-sources "")
+# Auto-memory is off too: it is saved per working directory, so a trial would read notes an
+# earlier trial in the same directory left on this machine.
+ISOLATED=(--setting-sources "" --settings '{"autoMemoryEnabled":false}')
 
 # Build --plugin-dir flags (empty array = no plugin loaded)
 if [ "$NO_PLUGIN" = "1" ]; then
