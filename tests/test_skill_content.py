@@ -1249,6 +1249,13 @@ class TestAppAudit:
         documented = set(re.findall(r"^\| `([a-z-]+)` \|", _read_skill(self.SKILL), re.M))
         assert emitted == documented
 
+    def test_security_ci_example_runs_a_script_that_exists(self):
+        examples = _read_skill("skills/security-patterns/references/security-examples.md")
+        scripts = set(re.findall(r"python scripts/(\w+\.py)", examples))
+        assert scripts, "the CI example stopped running a bundled script"
+        for name in scripts:
+            assert os.path.exists(os.path.join(os.path.dirname(self.SCRIPT), name)), name
+
 
 # ── Scope allowlist (security-patterns) ─────────────────────────────────────
 
