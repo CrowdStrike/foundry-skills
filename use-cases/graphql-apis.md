@@ -17,9 +17,13 @@ User wants to call a GraphQL API from a Foundry function — either a Falcon pla
 FalconPy service classes handle authentication automatically inside Foundry functions (zero-arg constructor):
 
 ```python
+from crowdstrike.foundry.function import Function, Request, Response
 from falconpy import IdentityProtection
 
-def handler(request, config):
+func = Function.instance()
+
+@func.handler(method="POST", path="/risky-users")
+def on_post(request: Request) -> Response:
     idp = IdentityProtection()
 
     query = """
@@ -35,10 +39,13 @@ def handler(request, config):
     """
 
     response = idp.graphql(query=query)
-    return {"body": response["body"]["resources"]}
+    return Response(body={"users": response["body"]["resources"]}, code=200)
+
+if __name__ == "__main__":
+    func.run()
 ```
 
-**Auth scopes needed:** Add `idp-graph:read` (or the relevant scope for the service) to the manifest.
+**Auth scopes needed:** `identity-graphql:write` for any GraphQL call (it has no read form), plus the data scopes the query reads, such as `identity-entities:read`. foundry-sample-idp-notifications declares both.
 
 ### Third-Party GraphQL APIs (HTTP POST)
 
@@ -47,8 +54,12 @@ For external GraphQL endpoints, use environment variables for credentials and st
 ```python
 import os
 import requests
+from crowdstrike.foundry.function import Function, Request, Response
 
-def handler(request, config):
+func = Function.instance()
+
+@func.handler(method="POST", path="/github-alerts")
+def on_post(request: Request) -> Response:
     token = os.environ.get("GITHUB_TOKEN")
     query = """
     query($owner: String!, $name: String!) {
@@ -64,9 +75,13 @@ def handler(request, config):
     response = requests.post(
         "https://api.github.com/graphql",
         json={"query": query, "variables": variables},
-        headers={"Authorization": f"Bearer {token}"}
+        headers={"Authorization": f"Bearer {token}"},
+        timeout=30,
     )
-    return {"body": response.json()}
+    return Response(body=response.json(), code=response.status_code)
+
+if __name__ == "__main__":
+    func.run()
 ```
 
 **Security warning:** Environment variables are visible to anyone with App Developer privileges who exports the app. For production use, prefer API integrations (platform-managed credentials) over raw env vars. See the credential management decision table in the functions skill.

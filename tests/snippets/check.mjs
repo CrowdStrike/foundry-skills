@@ -1,4 +1,4 @@
-// Type-checks the TypeScript and JavaScript snippets in the skills against the
+// Type-checks the TypeScript and JavaScript snippets in the skills and use cases against the
 // real @crowdstrike/foundry-js types. Snippets are fragments (undefined app
 // types, missing imports, JSX without React), so only errors that involve a
 // symbol declared in foundry-js are reported: a method that doesn't exist, a
@@ -32,6 +32,7 @@ function markdownFiles() {
     }
   };
   walk(path.join(root, 'skills'));
+  walk(path.join(root, 'use-cases'));
   const agents = path.join(root, 'AGENTS.md');
   if (fs.existsSync(agents)) out.push(agents);
   return out;

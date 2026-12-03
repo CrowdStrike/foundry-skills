@@ -4,7 +4,7 @@ Each entry is an API call, manifest field, or ID format that once appeared in a
 skill, looked plausible, and was wrong: invented foundry-js methods, manifest
 keys the CLI never writes, an action-ID shape that doesn't exist. Agents copy
 these examples, so a single regression ships broken apps. The whole of
-skills/ and AGENTS.md is scanned, not just the file where each was first found.
+skills/, use-cases/, and AGENTS.md is scanned, not just the file where each was first found.
 """
 
 import os
@@ -50,6 +50,11 @@ BANNED = [
     (r"product:'detections'", "not an Alerts product value; endpoint detections are epp"),
     (r"self\.collection\.query\(|\{'\$(gte|gt|lte|lt|in|eq)'", "collection search takes FQL strings via SearchObjects"),
     (r"if not auth\.token\(\)", "token() returns a dict, which is always truthy"),
+    (r"\bsearch_query_(start|end)=|\brepositories=\[", "execute_dynamic takes start=, end=, and repo_or_view=; FalconPy drops other keys"),
+    (r"logscale\.get_search_status\(", "FoundryLogScale has no get_search_status; poll get_search_results(job_status_only=True)"),
+    (r"execute_command_proxy\([^)]*\brequest=\{", "execute_command_proxy ignores request=; pass the full body="),
+    (r"def handler\(request, config\)", "the FDK entry point is @func.handler with func.run()"),
+    (r"idp-graph:", "no such scope; Identity Protection GraphQL is identity-graphql:write"),
     # Falcon Fusion SOAR
     (r"\binvokeFunction\b|\bactivity: (read|write)Collection\b|`(read|write)Collection`", "workflows call functions.<name>.<handler> and collections.<name>.<op>"),
     (r"b3305a8e09d3430b9cd4e2fc1dfa73f3", "a node-key suffix; Put and run file is a29b38809708ffc5fb18a03676520b1a"),
@@ -76,7 +81,8 @@ BANNED = [
 
 def _files():
     paths = [os.path.join(dirpath, name)
-             for dirpath, _, names in os.walk(os.path.join(_ROOT, "skills"))
+             for top in ("skills", "use-cases")
+             for dirpath, _, names in os.walk(os.path.join(_ROOT, top))
              for name in names if name.endswith(".md")]
     paths.append(os.path.join(_ROOT, "AGENTS.md"))
     return sorted(p for p in paths if os.path.exists(p))

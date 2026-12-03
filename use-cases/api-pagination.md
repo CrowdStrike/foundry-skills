@@ -144,6 +144,6 @@ def get_pagination_state(key):
 - **Function timeout is 15 minutes max**. If your dataset might exceed this, use workflow-based pagination from the start.
 - **Workflow limits**: 100,000 iterations, 7-day execution window.
 - **Add jitter to retries** to prevent thundering herd: `5 * (2 ** attempt) + random.uniform(0, 2)`.
-- **FalconPy auto-renews tokens** during long workflows -- use it instead of raw HTTP when calling Falcon APIs.
+- **Build the FalconPy client inside the handler.** In a function, FalconPy uses the token the platform passes with each request and doesn't refresh it, so a client kept between invocations can hold an expired token. Use FalconPy instead of raw HTTP when calling Falcon APIs.
 - **Test workflow behavior locally** with a bash script that chains curl calls, extracting `next` from each response and passing it to the next call.
 - **Six pagination patterns**: offset/limit, cursor, page-number, Link header (RFC 5988), search-after (Elasticsearch), timestamp-based. Identify which pattern the API uses before implementing.

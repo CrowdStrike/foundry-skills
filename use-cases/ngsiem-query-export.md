@@ -23,7 +23,7 @@ User needs to export Next-Gen SIEM (LogScale) query results — as CSV files, lo
 
 ### Function-Based (FoundryLogScale SDK)
 
-1. **Import FoundryLogScale** from `falconpy` — requires `humio-auth-proxy:read` scope.
+1. **Import FoundryLogScale** from `falconpy` and declare its scopes (see Gotchas).
 2. **Choose sync or async** based on expected result size.
 3. **Convert to CSV** using Python's `csv.DictWriter` with `extrasaction='ignore'`.
 4. **Clean up `/tmp` files** in a `finally` block — containers reuse `/tmp` across invocations.
@@ -42,15 +42,13 @@ User needs to export Next-Gen SIEM (LogScale) query results — as CSV files, lo
 ```python
 from falconpy import FoundryLogScale
 
-def query_logscale_sync(query_string, repo="search-all", start="-24h", end="now"):
+def query_logscale_sync(query_string, repo="search-all", start="24h", end="now"):
     logscale = FoundryLogScale()
-    response = logscale.execute_dynamic(app_id="foundry-app",
-                                        repositories=[repo],
+    response = logscale.execute_dynamic(repo_or_view=repo,
                                         search_query=query_string,
-                                        search_query_start=start,
-                                        search_query_end=end,
-                                        mode="sync")
-    return response["body"]["results"]
+                                        start=start,
+                                        end=end)
+    return response["body"]["resources"]
 ```
 
 **Asynchronous LogScale query (large results):**
@@ -61,24 +59,22 @@ def query_logscale_async(query_string, repo="search-all"):
     logscale = FoundryLogScale()
 
     # Start async job
-    response = logscale.execute_dynamic(app_id="foundry-app",
-                                        repositories=[repo],
+    response = logscale.execute_dynamic(mode="async",
+                                        repo_or_view=repo,
                                         search_query=query_string,
-                                        search_query_start="-7d",
-                                        search_query_end="now",
-                                        mode="async")
-    job_id = response["body"]["job_id"]
+                                        start="7d",
+                                        end="now")
+    job_id = response["body"]["resources"][0]["job_status"]["job_id"]
 
-    # Poll until complete
+    # Poll until complete; job_status_only drops the rows from each poll
     while True:
-        status = logscale.get_search_status(job_id=job_id)
-        if status["body"].get("done"):
+        status = logscale.get_search_results(job_id=job_id, job_status_only=True)
+        if status["body"]["resources"][0]["job_status"].get("status") == "completed":
             break
         time.sleep(2)
 
     # Fetch results
-    results = logscale.get_search_results(job_id=job_id)
-    return results["body"]["events"]
+    return logscale.get_search_results(job_id=job_id)["body"]["resources"]
 ```
 
 **CSV conversion with field filtering:**
@@ -155,9 +151,9 @@ actions:
 
 - **`extrasaction='ignore'`** is critical for CSV conversion. LogScale results contain metadata fields not in your fieldnames list — without this, `DictWriter` raises `ValueError`.
 - **Clean up `/tmp` in `finally` blocks.** Foundry function containers persist `/tmp` across invocations. Leaked files cause disk pressure and stale data.
-- **Large lookup files:** rebuilding and re-uploading a whole large file on every run is slow and memory-heavy. For large or growing exports, write only new or changed rows in bounded batches and merge them with `NGSIEM.update_lookup_file_entries()` (`update_mode="update"` with key columns). Uploads are also rate limited to 5 per 30 seconds.
+- **Large lookup files:** rebuilding and re-uploading a whole large file on every run is slow and memory-heavy. For large or growing exports, write only new or changed rows in bounded batches and merge them with `NGSIEM.update_lookup_file_entries()` (`update_mode="update"` with key columns), which needs `ngsiem-lookup-files:write`. Uploads are also rate limited to 5 per 30 seconds.
 - **`mode="sync"` vs `mode="async"`:** Sync blocks until results return (fast for <10K events). Async returns a job ID for polling (required for large/slow queries).
-- **Scope requirements:** `humio-auth-proxy:read` for queries, `humio-auth-proxy:write` for writing events or uploading files. Add both to manifest permissions.
+- **Scope requirements:** [foundry-sample-logscale](https://github.com/CrowdStrike/foundry-sample-logscale) declares `app-logs:read` and `app-logs:write` for `FoundryLogScale`. The Tech Hub post asks for `humio-auth-proxy:read`, and [foundry-sample-anomali-threatstream](https://github.com/CrowdStrike/foundry-sample-anomali-threatstream) declares both. `NGSIEM.upload_file()` needs `humio-auth-proxy:write`, and `update_lookup_file_entries()` also needs `ngsiem-lookup-files:write`.
 - **Workflow "Output files only":** If set to `true`, JSON result fields are empty — downstream actions can only use the CSV file. Set to `false` to preserve both.
 - **Live enrichment after upload:** Use `| match(file="export.csv", field=ComputerName)` in LogScale queries to join lookup columns to matching events.
 - **Collection writes are individual** — `PutObject` handles one record at a time. For bulk inserts, iterate. Consider batching in a function rather than doing one-per-workflow-step.

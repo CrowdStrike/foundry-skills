@@ -108,9 +108,10 @@ const falcon = new FalconApi();
 await falcon.connect();
 
 const prefs = falcon.collection({ collection: 'user_preferences' });
+const userId = 'user-123';
 await prefs.write(userId, { theme: 'dark', lastUpdated: Date.now() });
 const data = await prefs.read(userId);
-const results = await prefs.search({ filter: "theme:'dark'" });
+const results = await prefs.search({ filter: "theme:'dark'", sort: 'theme|asc', limit: 50, offset: '0' });
 await prefs.delete(userId);
 ```
 
