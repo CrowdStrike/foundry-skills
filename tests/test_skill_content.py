@@ -1458,7 +1458,7 @@ class TestRtrScriptsAndSavedSearches:
     def test_workflows_skill_points_at_the_reference(self):
         content = _read_skill(self.WORKFLOWS)
         assert "references/rtr-scripts-and-saved-searches.md" in content
-        assert "investigation-pipeline" not in content, "workflow-examples.md has no investigation pipeline"
+        assert "investigation-pipeline" not in content, "the RTR pointer should lead to the RTR reference"
 
     def test_orchestrator_routes_both_artifacts(self):
         assert "RTR script, saved search → workflows-development" in _read_skill(self.ORCHESTRATOR)
@@ -1478,6 +1478,6 @@ class TestRtrScriptsAndSavedSearches:
         assert "Always pass `--query-path`" in content
         assert "--query-path" in _read_skill("skills/development-workflow/references/advanced-patterns.md")
 
-    def test_unknown_saved_search_action_id_is_not_invented(self):
+    def test_saved_search_action_id_left_to_the_catalog(self):
         content = _read_skill(self.REF)
         assert "id: saved_searches." not in content and "id: logscale." not in content
