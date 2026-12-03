@@ -108,14 +108,7 @@ Before recommending a deploy, review the handler for logging adequacy, sensitive
 
 ## Function I/O Schemas — Required at Creation Time
 
-> **⚠️ CRITICAL:** Functions called from workflows MUST be created with `--input-schema` and `--output-schema`. Schemas bind only at creation time. A function created without an output schema produces **no visible output** in its Fusion action — the action completes, but downstream steps cannot reference any data from it.
-
-### Why This Matters
-
-The platform registers a handler's schemas with the workflow engine when the function is created. Without a response schema:
-- The Fusion action shows zero output fields
-- Workflow references like `${data['my_function.output.field']}` resolve to nothing
-- The workflow appears to run but produces empty results
+> **⚠️ CRITICAL:** Functions called from workflows MUST be created with `--input-schema` and `--output-schema`. The platform registers a handler's schemas with the workflow engine only when the function is created. A function created without an output schema produces **no visible output** in its Fusion action: the action shows zero output fields and completes, but references like `${data['my_function.output.field']}` resolve to nothing.
 
 Passing `--wf-expose` alone is not enough. It creates the workflow binding; the schema fields are still written as `null`.
 
@@ -155,8 +148,6 @@ functions:
             system_action: true
       language: python
 ```
-
-Without `--input-schema`/`--output-schema`, both fields are written as `null` — including when `--wf-expose` is set. `--wf-expose` creates the workflow binding but does NOT generate schemas.
 
 ### Fixing a Function Missing Schemas
 
@@ -397,12 +388,8 @@ For a reusable `FunctionError` class, see [references/python-patterns.md](refere
 - **Using `requests` instead of CrowdStrike SDKs.** The SDKs handle auth, retries, regions, and error parsing.
 - **Using `APIHarnessV2` (Uber class) for collection operations.** Use `CustomStorage` service class instead so the Foundry functions editor can auto-detect OAuth scopes. See the Collection CRUD Pattern in [references/python-patterns.md](references/python-patterns.md).
 - **Constructing FalconPy clients at module scope.** `falcon = Alerts()` above the handler runs at import, before the FDK has a request token, so every call returns `401 Unauthorized`. Construct clients inside the handler.
-- **`request.query` or `request.params.get()`.** Neither exists; use `request.params.query["limit"][0]` (values are lists).
 - **Shared utility files across functions.** `sys.path.append("../")` works locally but not in Foundry's FaaS runtime. Copy shared files into each function directory.
 - **`SearchObjects` returns metadata, not objects.** Follow up with `GetObject` to retrieve actual content. For bulk reads, use FQL filters to narrow the search rather than fetching all keys and reading them one by one in a loop.
-- **Returning arrays directly to workflows.** Wrap in a JSON object (`{'items': [...]}` not `[...]`).
-- **Using PATCH with Go functions.** Go only supports GET, POST, PUT, DELETE.
-- **Making raw HTTP calls to third-party APIs.** When an API integration is registered in the manifest, MUST use `APIIntegrations().execute_command_proxy()`. Raw urllib/requests calls can technically work with hardcoded credentials or env vars, but credentials are stored unencrypted and visible in app exports — a security risk. Always prefer the API integration path.
 
 ## Use Cases
 

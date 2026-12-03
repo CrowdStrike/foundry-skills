@@ -140,7 +140,7 @@ System prompts live at `agents/<path>/system_prompt.txt`; KB files at `knowledge
 | `--expose-agent-as-tool` | `agent_as_tool` | Agent can be invoked as a tool by other agents |
 | `--expose-workflow-system-action` | `workflows.system_action` | Agent is published as an app-scoped Fusion action |
 
-Three behaviors worth knowing:
+Behaviors worth knowing:
 
 - **No flag means unreachable, even by your own app.** With no `--expose-*` flag the `exposure` block is omitted entirely when nothing is exposed (the same as all three `false`) — an absent block is correct, not a missing default to "repair" — and no workflow can call the agent. For an agent used only by this app's automations, pass `--expose-workflow-system-action` alone; it stays out of Charlotte chat. Call it from the app's workflows as `ai_agents.<agent name>`, never a generic LLM action with the prompt copied inline ([workflow-invocation](references/workflow-invocation.md)).
 - **`ai_agents.<name>` binds only to an agent in this app's `ai.agents` block.** The alias resolves against that agent's manifest `name`, nothing else. An agent already in the CID but not in this app's manifest (one built in Charlotte AI > AgentWorks, say) has no manifest entry, so `ai_agents.<its name>` resolves to nothing. A workflow can reach such an agent only by its resolved `<uuid>_<cid>` action ID, which differs in every CID, so the workflow won't port. To make it portable, recreate it as a manifest agent (a new, app-owned copy, not a link).
@@ -189,13 +189,9 @@ Charlotte chat and the app's own workflows (`ai_agents.<agent name>`) invoke an 
 |---------|-------|-----|
 | `must be at least 5 characters long` | Name under 5 chars at create | Lengthen the name; `kb` and `agent` are both too short |
 | `invalid value for --description` | Description under 3 chars | Write a real description or omit `-d` |
-| `references knowledge base "X" which is not defined` | Agent created before its KB | Create the KB first, then re-run the agent command |
 | `flag --files is required when --no-prompt flag is used` | KB create without `--files` | KBs must ship at least one file |
-| `input_schema is required when input_format is json` | Format/schema mismatch | Pass the paired `--input-schema` |
-| `--input-schema is required when --expose-agent-as-tool is set` | Agent exposed as a tool with no declared signature | Add `--input-schema`, or drop the exposure flag |
 | `input_schema is required when exposure.agent_as_tool is true` | Hand-added `agent_as_tool` to an agent with no input schema | Add `input_schema` to that agent, or set the flag back to `false` |
 | `flag --name is required when --no-prompt flag is used` | `delete` without `--name` | Pass the artifact name as it appears in `manifest.yml` |
-| `still referenced by agent(s): Y` | Deleting a KB an agent still lists | Delete the agent first, or remove the KB from its `knowledge_bases` |
 | `file <name> already exists` | Re-running KB create over existing files | Delete the file or the KB directory first. As a deploy `409`: see [knowledge-bases](references/knowledge-bases.md) |
 | System prompt is a file path string | Typo'd `--system-prompt` path fell back to inline text | Read back `agents/<path>/system_prompt.txt` |
 | KB file missing after deploy | The packager ignores any path containing `svg` (any case), not just `.svg` files | Rename it; convert SVGs to PNG |
@@ -207,7 +203,6 @@ Charlotte chat and the app's own workflows (`ai_agents.<agent name>`) invoke an 
 | `model <id> does not support structured output` at deploy | `json_with_schema` on a model without it (newer Claude models such as Opus 4.7+ and Sonnet 5+, and Nemotron) | Use `output_format: json` for that agent, or a model that supports it (`openai.gpt-5.5` does) |
 | Two agents with the same name in Charlotte AI > AgentWorks | `agents delete` (or removing the `ai` block) + redeploy orphaned the old agent | Can't be deleted or disabled (code `1012` "Foundry app attribution mismatch"). Leave it, ask support, or `foundry apps delete` |
 | Deploy fails with `model <id> is not available`, and still fails after setting `model: ""` | Model IDs are CID-specific, and a failed deploy leaves the pinned model on the platform-side agent | Pick an ID from `/agentic-studio/queries/models/v1` in that CID, or remove the agent and create it again |
-| `400` when invoking an agent with `credit_cents_limit` | Value below the undocumented floor | Pass `100` or more |
 | Deploy fails with Falcon Fusion SOAR `(2015) action with <uuid>_<cid> does not exist` | Workflow references an AgentWorks agent that isn't published yet | Publish the agent in Charlotte AI > AgentWorks, then deploy. For the other cause of 2015, see [workflow-invocation.md](references/workflow-invocation.md) |
 | Agent's JSON won't `JSON.parse`, or the action times out (observed at about 10 minutes) | Prose preamble before the JSON, or output/reasoning volume too high (not input size) | Output contract (top-N caps, terse fields, "no preamble"); for an AgentWorks agent, lower **Reasoning Effort** in **Model settings**; split only if still overflowing; client-side JSON salvage as fallback |
 
