@@ -1,8 +1,8 @@
 # Advanced Patterns
 
-## Lifecycle Phases
+## Getting Started
 
-### Phase 0: CLI Prerequisite Check
+### CLI Prerequisite Check
 
 Before any Foundry work, verify the CLI is installed and authenticated:
 
@@ -23,33 +23,11 @@ foundry profile list   # first line shows the active profile
 #   foundry login  (interactive — opens browser)
 ```
 
-### Phase 1: Discovery
-- Profile setup and environment validation
-- Requirements gathering and capability mapping
-- Template selection based on app type
+### Scaffolding Rules
 
-### Phase 2: Scaffolding (CLI-First)
-
-**CRITICAL: Use CLI scaffolding commands first, even when using superpowers planning skills.** If an external planning skill (e.g., `superpowers:writing-plans` or `superpowers:subagent-driven-development`) generates a plan, the plan's tasks MUST use CLI commands for scaffolding. Do not manually create manifest.yml, workflow YAML shells, or UI boilerplate that the CLI can generate.
-
-Use CLI scaffolding commands to generate artifacts. The CLI creates directories, copies files, and updates manifest.yml with generated IDs. **Write spec/schema files to `/tmp/` first** — the CLI copies them into the project. Hand-write only what the CLI cannot generate (workflow YAML content, OpenAPI spec JSON, UI component code, collection schema JSON, Foundry-specific OpenAPI annotations like `x-cs-operation-config`).
-
-> **Note:** OAuth scopes are auto-managed by the platform for CLI-created artifacts. Do NOT manually add scopes like `api-integrations:read` to `manifest.yml` — Foundry handles permissions for its own artifacts automatically. Only use `foundry auth scopes add` for additional Falcon Platform API scopes (e.g., `devices:read`, `detects:read`) not covered by the scaffolded capabilities.
-
-### Phase 3: Development
-- **MANDATORY sub-skill delegation** for all capability development
-- `foundry ui run` state management across development sessions
-- Continuous manifest.yml coordination and validation
-
-### Phase 4: Integration
-- Manifest validation and testing
-- End-to-end testing patterns
-- `foundry apps deploy` for cloud testing
-
-### Phase 5: Release
-- Cloud environment testing
-- `foundry apps release` to catalog
-- Documentation and handoff
+- Use the CLI's `create` commands for every artifact, even when a planning skill such as `superpowers:writing-plans` writes the plan. Hand-write only what the CLI can't generate: workflow YAML content, OpenAPI specs, UI component code, collection schemas, and annotations like `x-cs-operation-config`.
+- Don't add scopes for the app's own artifacts (`api-integrations:read` and the like) to `manifest.yml`. Foundry manages those. Use `foundry auth scopes add` only for Falcon API scopes the code calls, such as `devices:read`.
+- Don't write an OpenAPI spec from scratch. Ask whether the user has one, search locally, or download it from the vendor, then let the `api-integrations` skill adapt it.
 
 ## Manifest Coordination Patterns
 
@@ -179,42 +157,15 @@ If a UI page displays the same logo, inline the SVG in the page markup rather th
 - Version numbers come from the cloud: each deploy takes the next number for its change type, failed deploys included, and no flag sets one. For the new app they start over, so the first `--change-type Minor` deploy is `v0.1.0`.
 - Objects the old app created through Falcon APIs are separate tenant objects and outlive it. Examples: dashboards, saved searches, and Falcon Next-Gen SIEM persisted aggregations, which keep running and storing data. Clean them up before you delete the app, or in the console afterward.
 
-## Session Handoff
-
-When transferring Foundry development between sessions, preserve:
-- Current foundry profile and authentication status
-- Development server state (`foundry ui run` status and port)
-- Current working directory and manifest.yml validation state
-- Last deployment status and environment
-- Capability development progress per sub-skill
-- OAuth scope conflicts and resolution decisions
-
-## Implementation Planning
-
-Before implementing Foundry capabilities, plan the following:
-
-1. **Manifest dependency ordering**: Collections before functions that use them, functions before workflows that call them, UI after backend capabilities are ready
-2. **OAuth scope inventory**: List all required scopes across capabilities; request minimal permissions
-3. **Capability mapping**: Map each requirement to the correct sub-skill (UI, Collections, Functions, Workflows, API Integration)
-4. **CLI state requirements**: Identify which profiles, environments, and development servers are needed
-
-### Execution Checkpoints
+## Execution Checkpoints
 
 Between capability phases, verify:
-- `foundry ui run` reflects latest manifest changes (restart if permissions changed)
-- Tests pass for completed capabilities before starting dependent ones
+- `foundry ui run` reflects the latest manifest changes (restart it if permissions changed)
+- Tests pass for completed capabilities before starting the ones that depend on them
 
-## OpenAPI Spec Sourcing
+## Workflow Action IDs
 
-**NEVER write OpenAPI specs from scratch.** When users need API integrations, ask first if they have an existing spec or know where to download one. Search locally, download from the vendor's GitHub/docs, or trim a large spec to the needed operations. The api-integrations sub-skill handles all spec preparation including Foundry-specific server variable fixes and `x-cs-operation-config` annotations.
-
-## Workflow YAML Action ID Patterns
-
-For action IDs in workflow YAML, use the `api_integrations.{name}.{operationId}` pattern for API integration operations. Do NOT guess platform action docIDs (e.g., `send_email`, `log`). Look up platform action IDs with `foundry workflows actions view --name "..." --no-prompt` and keep `provision_on_install: true`. Only when an action ID can't be found, set `provision_on_install: false` and add a TODO comment so the user configures that action in the Falcon console's App Builder (see `workflows-development`).
-
-## Deployment Nuance
-
-`foundry apps deploy` requires `--change-type` and `--change-log`. `foundry apps release` requires `--deployment-id`, `--change-type`, and `--notes` (release notes must be 10 to 1000 characters). `--no-prompt` is a per-command flag, not a global one (the only global flag is `--verbose`); both commands list it in `--help`, so pass it to both.
+Use `api_integrations.{name}.{operationId}` for an API integration's operations. Don't guess platform action IDs such as `send_email`. Look them up with `foundry workflows actions view --name "..." --no-prompt` and keep `provision_on_install: true`. If an action can't be found, set `provision_on_install: false` and add a TODO so the user configures it in App Builder (see `workflows-development`). `--no-prompt` is a flag on each command, not a global one (the only global flag is `--verbose`).
 
 ## Testing an Existing App Locally
 
