@@ -158,6 +158,8 @@ functions:
 
 Without `--input-schema`/`--output-schema`, both fields are written as `null` — including when `--wf-expose` is set. `--wf-expose` creates the workflow binding but does NOT generate schemas.
 
+> **⚠️ Schema completeness matters at release time, not just runtime.** The workflow validator reads `response_schema.json` to build valid pill paths — a field the function returns but the schema doesn't declare causes the pill to fail validation, **blocking the release** (deploy succeeds). Similarly, `request_schema.json` must declare every property the workflow passes or the value is silently dropped. When adding a new input or output field, update the corresponding schema FIRST.
+
 ### Fixing a Function Missing Schemas
 
 Adding `request_schema`/`response_schema` to the manifest by hand and redeploying does NOT bind them. The binding happens only at creation time via the CLI flags. To fix a function that was created without them:
