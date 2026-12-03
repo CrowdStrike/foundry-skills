@@ -814,13 +814,23 @@ class TestLiveAppLessons:
         assert "user not authorized to access the requested capability" in _read_skill(self.SECURITY)
 
     def test_manifest_hand_edit_exceptions_agree(self):
+        """One rule decides which manifest fields may be hand-edited; the other skills point to it."""
         workflow = _read_skill(self.WORKFLOW)
+        rule = "the CLI owns `id`, `app_id`, `path`, `entrypoint`, and request/response schemas"
+        assert rule in workflow
+        assert "only when no CLI command sets it or the CLI rejects a valid value" in workflow
         assert "adding allowlisted `auth.scopes` names on a CLI older than 2.1.3" in workflow
         assert "renaming a deployed KB" in workflow
         with open(os.path.join(_ROOT, "AGENTS.md")) as f:
             agents_md = f.read()
         assert "one sanctioned reason" not in agents_md
         assert "rename a deployed knowledge base" in agents_md
+        assert rule in agents_md
+        for path in ("skills/ai-agents-development/SKILL.md", "skills/functions-development/SKILL.md",
+                     "skills/workflows-development/SKILL.md"):
+            assert "`development-workflow`'s hand-edit rule" in _read_skill(path), path
+        assert "The complete list of allowed hand-edits" not in _read_skill("skills/ai-agents-development/SKILL.md"), \
+            "the rule, not a per-skill list, decides what may be hand-edited"
 
     def test_identity_and_status_codes(self):
         content = _read_skill(self.DEBUG)

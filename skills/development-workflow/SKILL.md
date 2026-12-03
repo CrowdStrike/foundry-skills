@@ -96,10 +96,7 @@ Map user requests to Foundry capabilities:
 | "store data", "collection", "database" | Collection | `foundry collections create` |
 | "AI agent", "Charlotte agent", "agentic" | AI Agent | `foundry agents create` |
 | "knowledge base", "give the agent docs" | Knowledge Base | `foundry knowledge-bases create` |
-| "run function", "execute", "test handler" | Function Execution | `foundry functions exec` |
-| "get logs", "show execution logs" | Log Retrieval | `foundry functions logs` |
-| "check status", "execution result" | Execution Status | `foundry functions exec status` |
-| "test function", "run tests", "test cases" | Function Testing | `foundry functions test` |
+| "run function", "get logs", "test cases" | Function execution, logs, tests | `foundry functions exec`, `logs`, `test` |
 | "debug function", "why did it fail" | Function Debugging | → debugging-workflows skill |
 
 > **⚠️ "Summarize/list alerts, detections, or incidents" (a population the workflow doesn't already have) implies a source-of-truth fetch.** A request like "a workflow that emails a summary of high-severity alerts" needs the *set* of alerts, which is not reliably in NG-SIEM (Event Query can silently return nothing — repo contents are connector-dependent). Fetch it from the source of truth: a native platform action (e.g. Cases → Search Cases) first, or a FalconPy `Alerts`/`Detects` function when none fits — so the app needs BOTH that capability (plan the `alerts:read` scope) AND a workflow to schedule it and send email. **Exception:** *enriching* a detection the workflow was already triggered on (query by its ID) stays an Event Query and needs no function. See the `functions-falcon-api` skill and the `workflows-development` skill's `references/event-query-vs-api.md`.
@@ -229,10 +226,10 @@ With an existing `manifest.yml`, edit files; use the CLI only for:
 
 **Dependency order:** the Step 5 order (each may depend on the previous)
 
-- **MUST NOT edit `manifest.yml`** except as listed below or to rename the app after a confirmed `app name already exists` collision. Restore lost deploy-written IDs instead of regenerating them. The CLI sets `path`, `entrypoint`, scopes, and IDs correctly; manual edits cause double-path errors and wasted deploy cycles.
+- **MUST NOT edit `manifest.yml`** except under the hand-edit rule below or to rename the app after a confirmed `app name already exists` collision. Restore lost deploy-written IDs; don't regenerate them. The CLI sets `path`, `entrypoint`, scopes, and IDs correctly; manual edits cause double-path errors and wasted deploy cycles.
 - **The first (cold) deploy writes the provisioned `app_id` + page/function/workflow/agent IDs back into `manifest.yml` — COMMIT those.** They identify your app on that cloud; without them the next deploy fails with `an app with the provided name already exists`. The `git checkout manifest.yml` step in `references/advanced-patterns.md` → Testing an Existing App Locally is only for throwaway runs of the `foundry-sample-*` repos.
-- **Narrow exceptions:** `ai.agents[].model` and `.tools` (see `ai-agents-development`), adding allowlisted `auth.scopes` names on a CLI older than 2.1.3, removing declined or invalid scopes (see `security-patterns`), renaming a deployed KB (see `knowledge-bases.md`), and RBAC `permissions:` keys. Set agent `exposure` with `--expose-*` flags at creation.
-- **A deployed artifact's name stays reserved in its `app_id`,** so a failed or deleted artifact can't be reused under the same name and ID. Recover with a new name and no `id`, or a new app: [Reserved Names](references/advanced-patterns.md#reserved-names-and-re-provisioning).
+- **Hand-edit rule:** the CLI owns `id`, `app_id`, `path`, `entrypoint`, and request/response schemas; change those only to re-provision (see Reserved Names). Edit another field only when no CLI command sets it or the CLI rejects a valid value, and change only that field: agent `model` and `tools`, a handler appended to `handlers:` or its `workflow_integration`, adding allowlisted `auth.scopes` names on a CLI older than 2.1.3, removing declined or invalid scopes, renaming a deployed KB, and RBAC `permissions:` keys. Agent `exposure` has `--expose-*` flags.
+- **A deployed artifact's name stays reserved in its `app_id`,** so a failed or deleted one can't return under the same name and ID: [Reserved Names](references/advanced-patterns.md#reserved-names-and-re-provisioning).
 - **MUST NOT edit vite.config.js** — the React blueprint is turnkey. Do not change `base`, `root`, or `noAttr()`. Just edit React/JS component code and deploy.
 - OAuth scopes are auto-managed for CLI-created artifacts — MUST NOT manually add `api-integrations:read`
 - Use `npx @redocly/cli lint` for OpenAPI validation (not Python/Ruby YAML parsers)
