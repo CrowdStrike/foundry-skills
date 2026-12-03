@@ -35,14 +35,14 @@ jobs:
         run: |
           source .venv/bin/activate
           ./test-hooks.sh
+      - name: Run Python wrapper tests
+        run: ./test-python-wrapper.sh
       - name: Run Antigravity swap tests
         run: ./test-agy-plugin-swap.sh
       - name: Run Cursor plugin stash tests
         run: ./test-cursor-plugin-stash.sh
       - name: Run A/B scoring tests
         run: ./test-skill-scoring.sh
-      - name: Run Python wrapper tests
-        run: ./test-python-wrapper.sh
 
   validate:
     runs-on: ubuntu-latest
