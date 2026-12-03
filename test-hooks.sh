@@ -952,10 +952,16 @@ assert_contains "$OUTPUT" "isn't installed" "3a.1 says the spec wasn't checked b
 assert_contains "$OUTPUT" "setup-python-venv.sh" "3a.1 points to the venv setup script"
 
 # 3a.2 — managed venv present → the hook adapts the spec with the venv's Python.
-# The test runner's python3 has PyYAML (CI installs it), so a venv that inherits
-# its site-packages stands in for the bootstrapped one.
-mkdir -p "$NOYAML_HOME/.cache/claude-code-foundry"
-"$REAL_PY" -m venv --system-site-packages "$NOYAML_HOME/.cache/claude-code-foundry/venv"
+# The stand-in venv's python3 points PYTHONPATH at the directory PyYAML is
+# installed in for the test runner, so it can import yaml however the runner got
+# it (a venv, --user, or system packages). The python3 first on PATH still can't.
+YAML_DIR=$("$REAL_PY" -c 'import os, yaml; print(os.path.dirname(os.path.dirname(yaml.__file__)))')
+mkdir -p "$NOYAML_HOME/.cache/claude-code-foundry/venv/bin"
+cat > "$NOYAML_HOME/.cache/claude-code-foundry/venv/bin/python3" <<PYEOF
+#!/usr/bin/env bash
+PYTHONPATH="$YAML_DIR" exec "$REAL_PY" "\$@"
+PYEOF
+chmod +x "$NOYAML_HOME/.cache/claude-code-foundry/venv/bin/python3"
 OUTPUT=$(HOME="$NOYAML_HOME" PATH="$NOYAML_BIN:$PATH" run_spec_hook "${TEST_SPEC_PREFIX}-3a.yaml")
 assert_contains "$OUTPUT" "Removed default" "3a.2 uses the managed venv's Python even when python3 lacks PyYAML"
 
