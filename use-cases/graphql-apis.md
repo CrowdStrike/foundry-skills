@@ -39,12 +39,15 @@ def on_post(request: Request) -> Response:
     """
 
     response = idp.graphql(query=query)
-    if response["status_code"] != 200:
-        message = response["body"]["errors"][0]["message"]
-        return Response(code=response["status_code"],
-                        errors=[APIError(code=response["status_code"], message=message)])
+    body = response["body"]
+    # GraphQL can answer 200 with `errors` and `data: null`, so check `errors` as well as the status
+    errors = body.get("errors")
+    if response["status_code"] != 200 or errors:
+        code = response["status_code"] if response["status_code"] != 200 else 400
+        message = (errors or [{}])[0].get("message", f"HTTP {response['status_code']}")
+        return Response(code=code, errors=[APIError(code=code, message=message)])
     # GraphQL results are under body.data, not body.resources
-    return Response(body=response["body"]["data"]["entities"], code=200)
+    return Response(body=body["data"]["entities"], code=200)
 
 if __name__ == "__main__":
     func.run()
