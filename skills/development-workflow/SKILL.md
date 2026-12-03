@@ -106,9 +106,7 @@ Map user requests to Foundry capabilities:
 
 ### Step 1b: Check for Known Patterns
 
-Before scaffolding, check if the user's request matches a known use case. Glob `use-cases/*.md` and scan the `description` field in each file's frontmatter. If a match is found, read the use case file for implementation context (architecture, capability order, gotchas) before proceeding.
-
-Use cases cover common scenarios like API pagination, detection enrichment, lookup table creation, LogScale data ingestion, SOAR custom actions, and more. See `use-cases/README.md` for the full catalog.
+Before scaffolding, check if the user's request matches a known use case. List each one's description in one call with `grep -H -m1 '^description:' use-cases/*.md`, run from the plugin root (two levels above this skill). If one matches, read that file for implementation context (architecture, capability order, gotchas) before proceeding. They cover API pagination, detection enrichment, lookup tables, LogScale ingestion, SOAR custom actions, and more.
 
 ### Step 2: Confirm App Name and Capabilities
 
@@ -243,7 +241,6 @@ With an existing `manifest.yml`, edit files; use the CLI only for:
 |------|-----------|
 | Headless/CI setup, env vars, US-GOV-1 | [references/headless-operation.md](references/headless-operation.md) |
 | Superpowers plugin coordination | [references/superpowers-integration.md](references/superpowers-integration.md) |
-| Token management, performance targets | [references/performance-optimization.md](references/performance-optimization.md) |
 | Common wrong turns (CLI vs hand-written files) | [references/counter-rationalizations.md](references/counter-rationalizations.md) |
 | Lifecycle phases, manifest patterns, CLI state, app operations, local e2e runs | [references/advanced-patterns.md](references/advanced-patterns.md) |
 | Capability create commands, sub-skill loading, deploy & release depth, multi-cloud | [references/advanced-patterns.md](references/advanced-patterns.md) |
