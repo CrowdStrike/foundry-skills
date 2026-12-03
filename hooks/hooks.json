@@ -9,6 +9,15 @@
             "timeout": 5
           }
         ]
+      },
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "\"${CLAUDE_PLUGIN_ROOT}/hooks/foundry-bootstrap.sh\"",
+            "timeout": 120
+          }
+        ]
       }
     ],
     "UserPromptSubmit": [
