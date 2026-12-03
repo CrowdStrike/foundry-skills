@@ -208,14 +208,26 @@ Then run the command again with --spec pointing at the .openapi3 file the script
             exit 0
           fi
 
-          # Run the adapt script automatically to fix known issues
+          # Run the adapt script automatically to fix known issues. Prefer the venv
+          # the SessionStart bootstrap builds, which has PyYAML; a fresh install's
+          # python3 usually doesn't.
+          ADAPT_PYTHON="python3"
+          for candidate in "$HOME/.cache/claude-code-foundry/venv/bin/python3" \
+                           "$HOME/.cache/claude-code-foundry/venv/Scripts/python.exe"; do
+            if [ -x "$candidate" ]; then ADAPT_PYTHON="$candidate"; break; fi
+          done
           if [ -f "$ADAPT_SCRIPT" ]; then
-            if ! ADAPT_OUTPUT=$(python3 "$ADAPT_SCRIPT" "$SPEC_FILE" --no-convert 2>&1); then
+            if ! ADAPT_OUTPUT=$("$ADAPT_PYTHON" "$ADAPT_SCRIPT" "$SPEC_FILE" --no-convert 2>&1); then
+              # A missing PyYAML means the spec couldn't be read, not that it's
+              # wrong, so don't block the import over it.
+              if echo "$ADAPT_OUTPUT" | grep -q "PyYAML required"; then
+                emit_advisory "PreToolUse" "adapt_spec_for_foundry.py could not check ${SPEC_FILE} because PyYAML isn't installed, so the spec is being imported unadapted. Run ${PLUGIN_ROOT}/scripts/setup-python-venv.sh to install it, then adapt the spec with ${PLUGIN_ROOT}/scripts/python.sh ${ADAPT_SCRIPT} ${SPEC_FILE} if the import fails."
+                exit 0
+              fi
               emit_deny "PreToolUse" "BLOCKED: OpenAPI adaptation failed:
 ${ADAPT_OUTPUT}
 
-Install the required Python packages, then retry:
-python3 -m pip install -r ${PLUGIN_ROOT}/requirements.txt"
+Fix the spec, or run ${PLUGIN_ROOT}/scripts/setup-python-venv.sh if a Python package is missing, then retry."
               exit 0
             fi
             if [ -n "$ADAPT_OUTPUT" ]; then
