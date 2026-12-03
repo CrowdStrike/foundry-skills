@@ -15,6 +15,7 @@ AI coding assistant skills for building [CrowdStrike Falcon Foundry](https://www
 - **CrowdStrike Account**: With Falcon Foundry access
 - **Authentication**: Run `foundry login` to authenticate
 - **AI Coding Assistant**: Claude Code, Codex, Copilot CLI, Cursor, Antigravity CLI, or any tool that supports loading reference documentation
+- **Python 3.11+**: The plugin installs its Python dependencies (FalconPy, PyYAML) into a venv at `~/.cache/claude-code-foundry/venv` on first use. Behind a package mirror, set `PIP_INDEX_URL` and run `scripts/setup-python-venv.sh`.
 
 ### Install
 
@@ -262,6 +263,8 @@ caffeinate -i ./run-ab-test.sh --ref "$(git describe --tags --abbrev=0)" --fresh
 ```
 
 Compares baseline ref skills (RED) against local branch skills (GREEN). The `--ref` flag accepts any git ref (tag, branch, commit SHA) and defaults to `main`. Results saved to `/tmp/foundry-skill-ab/baseline.json` and `/tmp/foundry-skill-ab/optimized.json`. Tokens and cost come from each session's final `result` event, so compare cost per run first; a baseline saved before that change is re-run automatically.
+
+"Runs blocked by a hook" counts runs where one of this plugin's hooks denied a tool call. A run can still deploy after working around a block, so check this row as well as the deploy rate: a nonzero count means a hook is getting in the agent's way.
 
 ## Contributing
 
