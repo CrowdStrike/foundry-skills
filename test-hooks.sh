@@ -1299,23 +1299,23 @@ JSON=$(jq -n '{hook_event_name: "PreToolUse", tool_name: "Bash", tool_input: {co
 OUTPUT=$(FOUNDRY_SKIP_NAME_CONFIRM=1 run_hook "$GUARD" "$JSON")
 assert_contains "$OUTPUT" "Invalid socket ID" "6.18a invalid equals-form socket → advisory"
 
-# 6.18c — commands split with backslash continuations, as the skills write them
+# 6.18j — commands split with backslash continuations, as the skills write them
 cleanup
 JSON=$(jq -n --arg c $'foundry functions create --name my-fn --language python \\\n  --handler-name process --no-prompt' '{hook_event_name: "PreToolUse", tool_name: "Bash", tool_input: {command: $c}}')
 OUTPUT=$(FOUNDRY_SKIP_NAME_CONFIRM=1 run_hook "$GUARD" "$JSON")
-assert_empty "$OUTPUT" "6.18c continued line with --no-prompt → pass"
+assert_empty "$OUTPUT" "6.18j continued line with --no-prompt → pass"
 
 JSON=$(jq -n --arg c $'foundry functions create --name my-fn \\\n  --language python' '{hook_event_name: "PreToolUse", tool_name: "Bash", tool_input: {command: $c}}')
 OUTPUT=$(FOUNDRY_SKIP_NAME_CONFIRM=1 run_hook "$GUARD" "$JSON")
-assert_contains "$OUTPUT" "missing --no-prompt" "6.18c continued line without --no-prompt → advisory"
+assert_contains "$OUTPUT" "missing --no-prompt" "6.18j continued line without --no-prompt → advisory"
 
 JSON=$(jq -n --arg c $'foundry apps deploy \\\n  --change-type Major --change-log "Initial deployment" --no-prompt' '{hook_event_name: "PreToolUse", tool_name: "Bash", tool_input: {command: $c}}')
 OUTPUT=$(run_hook "$GUARD" "$JSON")
-assert_empty "$OUTPUT" "6.18c continued deploy reads --change-type → pass"
+assert_empty "$OUTPUT" "6.18j continued deploy reads --change-type → pass"
 
 JSON=$(jq -n --arg c $'foundry ui extensions create --name my-ext --from-template React \\\n  --sockets "activity.hosts.details" --no-prompt' '{hook_event_name: "PreToolUse", tool_name: "Bash", tool_input: {command: $c}}')
 OUTPUT=$(FOUNDRY_SKIP_NAME_CONFIRM=1 run_hook "$GUARD" "$JSON")
-assert_contains "$OUTPUT" "Invalid socket ID" "6.18c continued line still checks --sockets"
+assert_contains "$OUTPUT" "Invalid socket ID" "6.18j continued line still checks --sockets"
 
 JSON=$(jq -n '{hook_event_name: "PreToolUse", tool_name: "Bash", tool_input: {command: "foundry ui extensions create --name my-ext --from-template React --sockets hosts.host.panel,xdr.cases.panel --no-prompt"}}')
 OUTPUT=$(FOUNDRY_SKIP_NAME_CONFIRM=1 run_hook "$GUARD" "$JSON")
