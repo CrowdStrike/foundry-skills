@@ -93,8 +93,6 @@ The `functions-development` skill's `references/testing-patterns.md` has the oth
 
 ### Function Execution & Log Retrieval (Deployed Functions)
 
-> **Requires Foundry CLI 2.1.0+.** These commands do not exist in CLI 2.0.x.
-
 For testing against the deployed Lambda (not local Docker), use the execution commands:
 
 ```bash

@@ -55,7 +55,7 @@ foundry knowledge-bases create \
   --no-prompt
 
 # 2. Agent SECOND, referencing the KB by NAME. Plain json needs no schema; json_with_schema needs
-#    --output-schema pointing at a file named output_schema.json (see below).
+#    --output-schema pointing at a schema file (see below).
 foundry agents create \
   --name "Detection Triage Agent" \
   --description "Triages detections against the runbooks" \
@@ -87,12 +87,12 @@ The CLI reads the value as a file path/URL first and silently falls back to trea
 
 | Flag | Allowed values | Default | Paired requirement |
 |------|---------------|---------|--------------------|
-| `--input-format` | `text`, `json` | `text` | `json` requires `--input-schema`, and the file **must be named `input_schema.json`** |
-| `--output-format` | `text`, `json`, `json_with_schema`, `markdown`, `html` | `text` | `json_with_schema` requires `--output-schema`, and the file **must be named `output_schema.json`** (see below) |
+| `--input-format` | `text`, `json` | `text` | `json` requires `--input-schema` |
+| `--output-format` | `text`, `json`, `json_with_schema`, `markdown`, `html` | `text` | `json_with_schema` requires `--output-schema` (see below) |
 
 Note the asymmetry: `output_format: json` needs **no** schema; only `json_with_schema` does. Omitting the paired schema is caught late at manifest save (`agent "my_agent" input_schema is required when input_format is json`).
 
-> **The schema file name is fixed** — it must be `input_schema.json` / `output_schema.json` in the agent directory (a manifest key naming any other file breaks every CLI command in the app; CLI 2.1.2+ renames the file you pass to `--input-schema`/`--output-schema`), and the bound schema is re-validated against the agent's model at deploy (unsupported keywords like `minimum`/`maximum` surface only in App manager "Show errors"). Full error strings + allowed keywords: [references/manifest-schema.md](references/manifest-schema.md#schema-file-names-are-fixed).
+> **The schema file name is fixed.** Pass any schema file to `--input-schema` / `--output-schema`; the CLI saves it as `agents/<path>/input_schema.json` / `output_schema.json`. Don't point the manifest key at another name, which breaks every CLI command in the app. The bound schema is re-validated against the agent's model at deploy (unsupported keywords like `minimum`/`maximum` surface only in App manager "Show errors"). Full error strings + allowed keywords: [references/manifest-schema.md](references/manifest-schema.md#schema-file-names-are-fixed).
 
 ### Keeping a large-JSON agent from bailing to prose or timing out
 

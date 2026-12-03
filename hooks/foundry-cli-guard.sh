@@ -73,8 +73,8 @@ gsub("<<-?[[:space:]]*[\"']?(?<w>[A-Za-z_][A-Za-z0-9_]*)[\"']?[^\n]*\n(?:[^\n]*\
 JQ
 )")
 
-# The same foundry pieces with their argument values intact, for reading --name,
-# --sockets, and schema paths. Flag-presence checks use FOUNDRY_CMDS, so a quoted
+# The same foundry pieces with their argument values intact, for reading --name
+# and --sockets. Flag-presence checks use FOUNDRY_CMDS, so a quoted
 # "--no-prompt" in a commit message can't satisfy a real foundry command.
 FOUNDRY_RAW=$(printf '%s\n' "$COMMAND" | sed -e ':a' -e '/\\$/N; s/\\\n/ /; ta' |
   awk '{ gsub(/&&|\|\||;|\|/, "\n"); print }' |
@@ -153,30 +153,6 @@ if echo "$FOUNDRY_CMDS" | grep -qE 'foundry\s+agents\b.*\bcreate\b'; then
   if printf '%s\n' "$AGENT_CMDS" | grep -qF -- '--system-prompt'; then
     add_advisory "--system-prompt falls back to treating its value as inline prompt text when the path cannot be read, so verify agents/<path>/system_prompt.txt after creating."
   fi
-  # The deploy backend reads only input_schema.json / output_schema.json from the
-  # agent directory. CLIs newer than 2.1.1 rename the file on create; 2.1.1 and
-  # earlier keep the source basename, which validates and then fails deploy.
-  # Same advice for both.
-  # Read flags from the agents create segment only, so a chained
-  # `foundry functions create --input-schema ...` isn't mistaken for the agent's.
-  AGENT_CMD=$(echo "$FOUNDRY_RAW" | grep -E 'foundry\s+agents\b.*\bcreate\b' | head -1 || true)
-  for SCHEMA_FLAG in input output; do
-    SCHEMA_VAL=$(echo "$AGENT_CMD" | grep -oE -- "--${SCHEMA_FLAG}-schema[= ]+(\"[^\"]*\"|'[^']*'|[^ ]+)" | head -1 | sed -E "s/^--${SCHEMA_FLAG}-schema[= ]+//" | tr -d "\"'" || true)
-    # Empty or another flag means the value was left off; the CLI reports that itself.
-    case "$SCHEMA_VAL" in ''|-*) continue ;; esac
-    WANT="${SCHEMA_FLAG}_schema.json"
-    case "$SCHEMA_VAL" in
-      '{'*|'['*) GOT="an inline schema" ;;
-      */) GOT="a directory" ;;
-      *)
-        SCHEMA_FILE="${SCHEMA_VAL%%[?#]*}"
-        SCHEMA_FILE="${SCHEMA_FILE##*/}"
-        [ "$SCHEMA_FILE" = "$WANT" ] && continue
-        GOT="$SCHEMA_FILE"
-        ;;
-    esac
-    add_advisory "--${SCHEMA_FLAG}-schema points at ${GOT}, but the deploy backend only reads agents/<path>/${WANT}. Save the schema as a local file named ${WANT} (download it first if it is a URL) and pass that path, so the agent deploys with any CLI version."
-  done
 fi
 
 # Check for foundry ui extensions create without --sockets

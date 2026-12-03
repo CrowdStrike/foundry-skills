@@ -60,6 +60,7 @@ BANNED = [
     (r"foundry apps clone[^\n]*--name", "apps clone has no --name flag"),
     (r"falcon\.us-gov(-1)?\.crowdstrike\.com", "the US-GOV-1 console is falcon.laggar.gcw.crowdstrike.com"),
     (r"update_ids", "no such command; IDs are filled by foundry apps validate or deploy"),
+    (r"Requires Foundry CLI 2\.[01]\.\d\+|CLI 2\.1\.[0-2]\+\)|as of CLI 2\.1\.1", "the minimum CLI is 2.1.3; version notes below it are stale"),
     # Manifest format (tests/fixtures/manifest-vocabulary.json)
     (r"^\s+csp:\s*$", "page CSP lives under content_security_policy:"),
     (r"\bconnect_src\b|\bimg_src\b|\bscript_src\b|\bdefault_src\b", "CSP directives are hyphenated (connect-src)"),
