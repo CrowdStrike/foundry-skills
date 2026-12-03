@@ -212,7 +212,7 @@ When re-deploying an existing app after a UI change, check that the new `dist/as
 
 There is no `list-releases` command — check status via the App Manager URL printed in the output. `foundry ui run` serves UI locally only; backend capabilities resolve from the cloud, so deploy those first.
 
-> **Deploy & release operational depth** — `--re-deploy` retries the latest failed deployment (never to test an edit); the post-update console-cache hard-refresh (Cmd/Ctrl+Shift+R, don't re-deploy to "fix" a stale view); patch-release credential entry (**Modify settings** vs a `--change-type Major` **Accept update**); and the version numbers (catalog vs deployment vs any version shown in the UI) — all in [references/advanced-patterns.md](references/advanced-patterns.md) → **Deploy & Release**.
+> **Deploy & release depth** (`--re-deploy` retries the latest failed deployment, never to test an edit; hard-refresh a stale console view instead of redeploying; **Modify settings** vs **Accept update**; catalog vs deployment versions) is in [references/advanced-patterns.md](references/advanced-patterns.md) → **Deploy & Release**.
 
 ## Multi-Cloud Deployment
 
@@ -230,8 +230,9 @@ With an existing `manifest.yml`, edit files; use the CLI only for:
 **Dependency order:** the Step 5 order (each may depend on the previous)
 
 - **MUST NOT edit `manifest.yml`** except as listed below or to rename the app after a confirmed `app name already exists` collision. Restore lost deploy-written IDs instead of regenerating them. The CLI sets `path`, `entrypoint`, scopes, and IDs correctly; manual edits cause double-path errors and wasted deploy cycles.
-- **The first (cold) deploy writes the provisioned `app_id` + page/function/workflow/agent IDs back into `manifest.yml` — COMMIT those.** They identify your app on that cloud; without them the next deploy fails with `an app with the provided name already exists`. The e2e-sample `git checkout manifest.yml` step (see `references/advanced-patterns.md` → Testing an Existing App Locally) is the OPPOSITE: it's for throwaway CI runs of public `foundry-sample-*` repos with blanked IDs. For an app you own, keep the written-back IDs.
+- **The first (cold) deploy writes the provisioned `app_id` + page/function/workflow/agent IDs back into `manifest.yml` — COMMIT those.** They identify your app on that cloud; without them the next deploy fails with `an app with the provided name already exists`. The `git checkout manifest.yml` step in `references/advanced-patterns.md` → Testing an Existing App Locally is only for throwaway runs of the `foundry-sample-*` repos.
 - **Narrow exceptions:** `ai.agents[].model` and `.tools` (see `ai-agents-development`), adding allowlisted `auth.scopes` names on a CLI older than 2.1.3, removing declined or invalid scopes (see `security-patterns`), renaming a deployed KB (see `knowledge-bases.md`), and RBAC `permissions:` keys. Set agent `exposure` with `--expose-*` flags at creation.
+- **A deployed artifact's name stays reserved in its `app_id`,** so a failed or deleted artifact can't be reused under the same name and ID. Recover with a new name and no `id`, or a new app: [Reserved Names](references/advanced-patterns.md#reserved-names-and-re-provisioning).
 - **MUST NOT edit vite.config.js** — the React blueprint is turnkey. Do not change `base`, `root`, or `noAttr()`. Just edit React/JS component code and deploy.
 - OAuth scopes are auto-managed for CLI-created artifacts — MUST NOT manually add `api-integrations:read`
 - Use `npx @redocly/cli lint` for OpenAPI validation (not Python/Ruby YAML parsers)

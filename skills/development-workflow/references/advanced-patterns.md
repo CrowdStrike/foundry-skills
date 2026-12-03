@@ -199,7 +199,7 @@ If a UI page displays the same logo, inline the SVG in the page markup rather th
 
 **Deploying a deleted app again from the same directory:**
 
-- Strip the `id` and `app_id` keys first, with the same `yq` command as Multi-Cloud Deployment in `SKILL.md`. With the old IDs, `foundry apps validate` refuses collections that "existed previously, but were deleted".
+- Strip the `id` and `app_id` keys first, with the same `yq` command as Multi-Cloud Deployment in `SKILL.md`. With the old IDs, `foundry apps validate` refuses collections that "existed previously, but were deleted". The deleted app keeps its name (see Reserved Names and Re-Provisioning below).
 - Version numbers come from the cloud: each deploy takes the next number for its change type, failed deploys included, and no flag sets one. For the new app they start over, so the first `--change-type Minor` deploy is `v0.1.0`.
 - Objects the old app created through Falcon APIs are separate tenant objects and outlive it. Examples: dashboards, saved searches, and Falcon Next-Gen SIEM persisted aggregations, which keep running and storing data. Clean them up before you delete the app, or in the console afterward.
 
@@ -360,3 +360,10 @@ To deploy the same app to multiple clouds (US-1, US-2, US-3, EU-1, etc.):
 5. **Wait for propagation** — installation may take several minutes before the page URL becomes accessible. A 404 on `/api2/ui-extensions/entities/pages/v1` immediately after install is normal; retry after a few minutes.
 
 **Important:** Back up your manifest before stripping IDs if you want to preserve the original cloud's IDs: `cp manifest.yml manifest.yml.backup`
+
+## Reserved Names and Re-Provisioning
+
+A deployed artifact's name stays reserved in its `app_id`. Deleting the artifact, removing it from the manifest, or deleting it in the console doesn't free the name, and an artifact that failed to deploy keeps it too. So a failed or deleted artifact can't come back under the same name and ID. The same holds for the app's own name, which the old app keeps after you delete it. When a deploy fails this way, work down two steps:
+
+1. **New artifact name, no `id`.** Give the one artifact a name it has never used, delete its `id` key from `manifest.yml`, and deploy, so Foundry provisions it fresh and writes a new `id` back (commit it). Change anything that refers to it by name: a workflow YAML's `name:`, a UI `WORKFLOW_NAME` constant, an agent's `knowledge_bases`. Doing only one of the two still collides. This is the fix for a workflow's sticky `409` (see `workflows-development`) and for changing a deployed knowledge base's files (see `ai-agents-development`'s `references/knowledge-bases.md`). The old artifact stays in the tenant as an unreferenced orphan.
+2. **New app.** When the failure blocks the whole app, step 1 can't help: `Dependent artifact failed (400)` on every later deploy, a release stuck "In progress" with later releases behind it, or a collection name that "existed previously, but was deleted" in this `app_id`. Strip every `id` and `app_id` with the `yq` command in Multi-Cloud Deployment above, give the app a new `name`, and cold-deploy. Before you do, tell the user what it costs: the new app has to be installed again, its install settings entered again, and its collections start empty, while existing installs and their data stay with the old app.

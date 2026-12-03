@@ -754,6 +754,8 @@ class TestLiveAppLessons:
         assert "Dependent artifact failed" in content
         assert "Delete the entry's `id` key" in content
         assert "sanitized new name" in content
+        assert "step 1 of **Reserved Names and Re-Provisioning**" in content, \
+            "the KB recipe is an instance of the reserved-name rule"
         assert "To change a KB's files, delete and re-create it" not in content, \
             "deleting and re-creating doesn't change a deployed KB's files"
         assert "To refresh it you must re-download and overwrite" not in content
@@ -1090,6 +1092,7 @@ class TestDebuggingRecovery:
         section = content[content.index("### Jammed Release Pipeline"):]
         assert "an app with the provided name already exists" in section
         assert "collections start empty" in section
+        assert "step 2 of Reserved Names and Re-Provisioning" in section
 
     def test_console_shell_noise(self):
         assert "deserializeSitemap" in _read_skill(self.SKILL)
@@ -1175,6 +1178,7 @@ class TestWorkflowRecoveryAndJoins:
     def test_sticky_409_recipe(self):
         content = _read_skill(self.SKILL)
         assert "rename to a brand-new unique name AND strip the `id`" in content
+        assert "step 1 of `development-workflow`'s Reserved Names and Re-Provisioning" in content
         assert "an added trigger parameter, or a rename" not in content, "a rename is the fix, not a trigger"
 
     def test_ancestor_rule_and_linearize_agree(self):
@@ -1444,3 +1448,31 @@ class TestOutsideWorkflows:
         assert "<definition-id>" in section
         assert not re.search(r"\bid: [0-9a-f]{32}\b", section), "a copied ID only works in the CID it came from"
         assert "from that output, not from this example" in section
+
+
+
+class TestReservedNames:
+    """One rule for re-provisioning: a deployed artifact's name stays reserved in its app_id."""
+
+    SKILL = "skills/development-workflow/SKILL.md"
+    PATTERNS = "skills/development-workflow/references/advanced-patterns.md"
+
+    def test_rule_is_stated_once_with_its_ladder(self):
+        assert "A deployed artifact's name stays reserved in its `app_id`" in _read_skill(self.SKILL)
+        patterns = _read_skill(self.PATTERNS)
+        section = patterns[patterns.index("## Reserved Names and Re-Provisioning"):]
+        assert "1. **New artifact name, no `id`.**" in section
+        assert "2. **New app.**" in section
+        for cost in ("installed again", "install settings entered again", "collections start empty"):
+            assert cost in section, cost
+
+    def test_recovery_sites_point_to_the_rule(self):
+        sites = [
+            "skills/debugging-workflows/SKILL.md",
+            "skills/workflows-development/SKILL.md",
+            "skills/collections-development/SKILL.md",
+            "skills/ai-agents-development/references/workflow-invocation.md",
+            "skills/ai-agents-development/references/knowledge-bases.md",
+        ]
+        for path in sites:
+            assert "Reserved Names and Re-Provisioning" in _read_skill(path), path
