@@ -1444,3 +1444,23 @@ class TestOutsideWorkflows:
         assert "<definition-id>" in section
         assert not re.search(r"\bid: [0-9a-f]{32}\b", section), "a copied ID only works in the CID it came from"
         assert "from that output, not from this example" in section
+
+
+# ── Native dashboards and set-homepage (ui-development) ─────────────────────
+
+class TestDashboardsAndHomepage:
+    """Dashboards are built in App builder, and set-homepage changes the homepage later."""
+
+    SKILL = "skills/ui-development/SKILL.md"
+    REF = "skills/ui-development/references/advanced-patterns.md"
+
+    def test_dashboards_are_built_in_app_builder(self):
+        content = _read_skill(self.REF)
+        assert "Dashboards are built in App builder, not the Foundry CLI" in content
+        assert "`config_path`" in content
+
+    def test_set_homepage_documented(self):
+        assert "foundry ui set-homepage --ref pages." in _read_skill(self.SKILL)
+        content = _read_skill(self.REF)
+        assert "foundry ui set-homepage --ref pages.my-page --no-prompt" in content
+        assert "Open app" in content
