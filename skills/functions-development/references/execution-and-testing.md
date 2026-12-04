@@ -1,7 +1,5 @@
 ## Function Execution & Debugging
 
-> **Requires Foundry CLI 2.1.0+.** The commands in this section (`foundry functions exec`, `test`, `logs`) do not exist in CLI 2.0.x. If the user's CLI is below 2.1.0, inform them and offer to upgrade: `brew upgrade crowdstrike/foundry-cli/foundry`. Do not attempt these commands on an older CLI.
-
 > **⚠️ DEPLOY FIRST — `exec` and `test` run against the deployed Lambda, not local code.**
 >
 > `foundry functions exec` and `test` execute the **deployed** function artifact. Local edits are NOT reflected until you deploy.

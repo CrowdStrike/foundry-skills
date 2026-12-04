@@ -24,9 +24,9 @@ The entire `ai:` block is omitted from the manifest when both lists are empty. T
 | Tools | `tools` | list of string | no | **no** | `<type>:<reference>` strings with a required `action:` prefix; see below. Omitted when empty. |
 | System prompt | `system_prompt` | string | **yes** | `--system-prompt` | Always the literal `system_prompt.txt`; the flag value supplies the file's *content* (path/URL read, else inline text). |
 | Input format | `input_format` | string | **yes** | `--input-format` | `text` or `json`. Defaults to `text`. |
-| Input schema | `input_schema` | string | conditional | `--input-schema` | Required when `input_format: json`. Must be `input_schema.json`, a file in the agent dir; the deploy backend reads only that name. CLI 2.1.2 and later reject any other value, or an inline schema, on every manifest load; 2.1.1 and earlier accept it and the deploy fails. |
+| Input schema | `input_schema` | string | conditional | `--input-schema` | Required when `input_format: json`. Must be `input_schema.json`, a file in the agent dir; the deploy backend reads only that name. The CLI rejects any other value, or an inline schema, on every manifest load. |
 | Output format | `output_format` | string | **yes** | `--output-format` | `text`, `json`, `json_with_schema`, `markdown`, `html`. Defaults to `text`. |
-| Output schema | `output_schema` | string | conditional | `--output-schema` | Required **only** when `output_format: json_with_schema` (not for plain `json`). Must be `output_schema.json`, a file in the agent dir; the deploy backend reads only that name. CLI 2.1.2 and later reject any other value, or an inline schema, on every manifest load; 2.1.1 and earlier accept it and the deploy fails with `output schema is required when using JSON format`. |
+| Output schema | `output_schema` | string | conditional | `--output-schema` | Required **only** when `output_format: json_with_schema` (not for plain `json`). Must be `output_schema.json`, a file in the agent dir; the deploy backend reads only that name. The CLI rejects any other value, or an inline schema, on every manifest load. |
 | Knowledge bases | `knowledge_bases` | list of string | no | `--knowledge-bases` | KB **names** (not ids/paths). Each must exist in `ai.knowledge_bases`. |
 | Exposure | `exposure` | object | no | `--expose-*` (3 flags) | Omitted entirely when nothing is exposed. See below. |
 
@@ -45,8 +45,8 @@ The entire `ai:` block is omitted from the manifest when both lists are empty. T
 - `agent "X" output_schema is required when output_format is json_with_schema`
 - `agent "X" input_schema is required when exposure.agent_as_tool is true`
 - `agent "X" input_schema file "f" ... does not exist` (and the output equivalent)
-- `agent "X" input_schema must be "input_schema.json": rename agents/<path>/<file> to input_schema.json and set input_schema: input_schema.json in manifest.yml` (and the output equivalent; CLI 2.1.2 and later)
-- `agent "X" input_schema must be "input_schema.json": move the inline schema into agents/<path>/input_schema.json and set input_schema: input_schema.json in manifest.yml` (and the output equivalent; CLI 2.1.2 and later)
+- `agent "X" input_schema must be "input_schema.json": rename agents/<path>/<file> to input_schema.json and set input_schema: input_schema.json in manifest.yml` (and the output equivalent)
+- `agent "X" input_schema must be "input_schema.json": move the inline schema into agents/<path>/input_schema.json and set input_schema: input_schema.json in manifest.yml` (and the output equivalent)
 - `duplicate agent name "X"`
 - `agent "X" references knowledge base "K" which is not defined in the manifest`
 
@@ -202,13 +202,13 @@ And the referenced collection must be exposed on its own side: `collections.tria
 
 ## Schema file names are fixed
 
-The Foundry API reads only `input_schema.json` and `output_schema.json` from the agent directory, ignoring any other filename or an inline schema. Name the local file passed to `--output-schema` / `--input-schema` that way first (download a URL source if needed). CLI 2.1.2+ writes the schema under that name whatever you pass and rejects any other value on every manifest load, so a wrong name breaks every command in the app:
+The Foundry API reads only `input_schema.json` and `output_schema.json` from the agent directory, ignoring any other filename or an inline schema. Pass any schema file to `--output-schema` / `--input-schema`; the CLI saves it under the fixed name. The CLI rejects any other value in the manifest on every load, so a wrong name breaks every command in the app:
 
 ```
 agent "my_agent" output_schema must be "output_schema.json": rename agents/my_agent/verdict.json to output_schema.json and set output_schema: output_schema.json in manifest.yml
 ```
 
-CLI 2.1.1 and earlier keep the source name, pass `apps validate`, and fail deploy with `output schema is required when using JSON format` (verified 2026-09-22). Either way, put the schema at `agents/<path>/output_schema.json` (`input_schema.json`) and set the matching key to that name.
+Keep the schema at `agents/<path>/output_schema.json` (`input_schema.json`) and the matching key set to that name. A deploy whose agent has no schema under that name fails with `output schema is required when using JSON format`.
 
 Once bound, the schema is validated against the agent's model at deploy, and that failure is only visible in App manager > app > deployment > "Show errors" — e.g. `output schema at root.properties.score uses unsupported schema keyword maximum, minimum` for a Claude model. Stick to `type`, `properties`, `required`, `enum`, `description`, and `additionalProperties: false`; put ranges in `description`. For every model, each object declares `type: object` and `additionalProperties: false`, and an optional field uses `anyOf` with `{"type": "null"}` instead of an array-form `type`. OpenAI models also need every property in `required`. Newer Claude models (Opus 4.7+, Sonnet 5+) don't support structured output at all, so use `output_format: json` or another model for a `json_with_schema` agent.
 

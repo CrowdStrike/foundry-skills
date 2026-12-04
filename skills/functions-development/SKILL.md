@@ -1,6 +1,6 @@
 ---
 name: functions-development
-description: Build serverless Go or Python functions for Falcon Foundry apps. TRIGGER when user asks to "create a function", "write a serverless function", "build backend logic", runs `foundry functions create`, or needs help with FDK handler patterns, function testing, or collection integration from functions. Also TRIGGER when user asks to "execute a function", "run my function", "debug this function", "get function logs", "check execution status", "write function tests", "test my function handler", or "add test cases for my function". DO NOT TRIGGER for generic "write integration tests" or "write tests" without function context — ask which capability they want to test first. DO NOT TRIGGER for calling Falcon platform APIs from functions — use functions-falcon-api instead. DO NOT TRIGGER for workflow YAML or UI components. DO NOT TRIGGER for Playwright/e2e/browser tests — use e2e-testing instead.
+description: Build serverless Go or Python functions for Falcon Foundry apps. TRIGGER when user asks to "create a function", "build backend logic", "run my function", "debug this function", "get function logs", or "write function tests", runs `foundry functions`, or needs help with FDK handlers, execution status, testing, or collections from functions. DO NOT TRIGGER for "write tests" without function context (ask which capability), Falcon platform APIs from functions (functions-falcon-api), workflow YAML, UI components, or Playwright/e2e tests (e2e-testing).
 version: 1.7.1
 updated: 2026-11-10
 tags: [foundry, functions, serverless, python, go, execution, debugging, logs, testing]
@@ -87,8 +87,6 @@ The two `--max-exec-*` flags write the manifest's `max_exec_duration_seconds` / 
 
 ## Function Execution & Debugging
 
-> **Requires Foundry CLI 2.1.0+.** The commands below (`foundry functions exec`, `test`, `logs`) do not exist in CLI 2.0.x. If the user's CLI is below 2.1.0, inform them and offer to upgrade: `brew upgrade crowdstrike/foundry-cli/foundry`.
-
 > **⚠️ DEPLOY FIRST — `exec` and `test` run against the deployed Lambda, not local code.** Never deploy automatically; ask the user first.
 
 For the full command reference, request-data confirmation workflow, tests.yml schema, and debugging steps, see [references/execution-and-testing.md](references/execution-and-testing.md).
@@ -149,8 +147,6 @@ functions:
       language: python
 ```
 
-Without `--input-schema`/`--output-schema`, both fields are written as `null` — including when `--wf-expose` is set. `--wf-expose` creates the workflow binding but does NOT generate schemas.
-
 ### Fixing a Function Missing Schemas
 
 Adding `request_schema`/`response_schema` to the manifest by hand and redeploying does NOT bind them. The binding happens only at creation time via the CLI flags. To fix a function that was created without them:
@@ -199,7 +195,7 @@ Handler fields: `name` (5–64 chars, unique per function), `method`, `api_path`
 
 ### Adding a Handler to an Existing Function
 
-No CLI command adds a handler to an existing function. Append an entry (`name`, `method`, `api_path`) to that function's `handlers:` list in `manifest.yml` and add the matching `@func.handler(...)` (or Go route). This is a narrow exception to the no-manifest-edits rule, like the `ai.agents[].model` carve-out: touch only that `handlers:` list. Hand-added handlers get no bound I/O schemas, so a handler that must be a Fusion action with visible outputs needs its own CLI-created function.
+No CLI command adds a handler to an existing function. Append an entry (`name`, `method`, `api_path`) to that function's `handlers:` list in `manifest.yml` and add the matching `@func.handler(...)` (or Go route). No CLI flag adds it, so `development-workflow`'s hand-edit rule allows it: touch only that `handlers:` list. Hand-added handlers get no bound I/O schemas, so a handler that must be a Fusion action with visible outputs needs its own CLI-created function.
 
 ## Go FDK Pattern
 
@@ -390,12 +386,8 @@ For a reusable `FunctionError` class, see [references/python-patterns.md](refere
 - **Using `requests` instead of CrowdStrike SDKs.** The SDKs handle auth, retries, regions, and error parsing.
 - **Using `APIHarnessV2` (Uber class) for collection operations.** Use `CustomStorage` service class instead so the Foundry functions editor can auto-detect OAuth scopes. See the Collection CRUD Pattern in [references/python-patterns.md](references/python-patterns.md).
 - **Constructing FalconPy clients at module scope.** Every call returns `401`; see the note under FalconPy above.
-- **`request.query` or `request.params.get()`.** Neither exists; use `request.params.query["limit"][0]` (values are lists).
 - **Shared utility files across functions.** `sys.path.append("../")` works locally but not in Foundry's FaaS runtime. Copy shared files into each function directory.
 - **`SearchObjects` returns metadata, not objects.** Follow up with `GetObject` to retrieve actual content. For bulk reads, use FQL filters to narrow the search rather than fetching all keys and reading them one by one in a loop.
-- **Returning arrays directly to workflows.** Wrap in a JSON object (`{'items': [...]}` not `[...]`).
-- **Using PATCH with Go functions.** Go only supports GET, POST, PUT, DELETE.
-- **Making raw HTTP calls to third-party APIs.** When an API integration is registered in the manifest, MUST use `APIIntegrations().execute_command_proxy()`. Raw urllib/requests calls can technically work with hardcoded credentials or env vars, but credentials are stored unencrypted and visible in app exports — a security risk. Always prefer the API integration path.
 
 ## Use Cases
 

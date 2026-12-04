@@ -1,6 +1,6 @@
 ---
 name: ai-agents-development
-description: Build AI agents and knowledge bases for Falcon Foundry apps. TRIGGER when user asks to "create an AI agent", "add a Foundry agent", "build a knowledge base", "give my agent documents", "expose a collection as an agent tool", "expose an API operation to an agent", "put my agent in Charlotte", "expose an agent as a tool for other agents", "delete an agent or knowledge base", runs `foundry agents create`, `foundry agents delete`, `foundry knowledge-bases create`, or `foundry knowledge-bases delete`, or needs help with the `ai.agents` / `ai.knowledge_bases` manifest blocks, agent system prompts, agent input/output formats, agent exposure, or agent tool references. DO NOT TRIGGER for Fusion SOAR workflow YAML — use workflows-development. DO NOT TRIGGER for serverless function handlers — use functions-development. DO NOT TRIGGER for designing a collection schema itself — use collections-development, then return here to wire the collection up as an agent tool.
+description: Build AI agents and knowledge bases for Falcon Foundry apps. TRIGGER when user asks to "create an AI agent", "build a knowledge base", "give my agent documents", "put my agent in Charlotte", exposes a collection, API operation, or agent as an agent tool, deletes an agent or knowledge base, runs `foundry agents` or `foundry knowledge-bases`, or needs help with `ai.agents` / `ai.knowledge_bases`, system prompts, input/output formats, exposure, or tool references. DO NOT TRIGGER for workflow YAML (workflows-development), function handlers (functions-development), or collection schema design (collections-development, then return here to wire it up as a tool).
 version: 1.7.1
 updated: 2026-11-10
 tags: [foundry, ai, agents, knowledge-bases, charlotte, agent-tools]
@@ -55,7 +55,7 @@ foundry knowledge-bases create \
   --no-prompt
 
 # 2. Agent SECOND, referencing the KB by NAME. Plain json needs no schema; json_with_schema needs
-#    --output-schema pointing at a file named output_schema.json (see below).
+#    --output-schema pointing at a schema file (see below).
 foundry agents create \
   --name "Detection Triage Agent" \
   --description "Triages detections against the runbooks" \
@@ -87,12 +87,12 @@ The CLI reads the value as a file path/URL first and silently falls back to trea
 
 | Flag | Allowed values | Default | Paired requirement |
 |------|---------------|---------|--------------------|
-| `--input-format` | `text`, `json` | `text` | `json` requires `--input-schema`, and the file **must be named `input_schema.json`** |
-| `--output-format` | `text`, `json`, `json_with_schema`, `markdown`, `html` | `text` | `json_with_schema` requires `--output-schema`, and the file **must be named `output_schema.json`** (see below) |
+| `--input-format` | `text`, `json` | `text` | `json` requires `--input-schema` |
+| `--output-format` | `text`, `json`, `json_with_schema`, `markdown`, `html` | `text` | `json_with_schema` requires `--output-schema` (see below) |
 
 Note the asymmetry: `output_format: json` needs **no** schema; only `json_with_schema` does. Omitting the paired schema is caught late at manifest save (`agent "my_agent" input_schema is required when input_format is json`).
 
-> **The schema file name is fixed** — it must be `input_schema.json` / `output_schema.json` in the agent directory (a manifest key naming any other file breaks every CLI command in the app; CLI 2.1.2+ renames the file you pass to `--input-schema`/`--output-schema`), and the bound schema is re-validated against the agent's model at deploy (unsupported keywords like `minimum`/`maximum` surface only in App manager "Show errors"). Full error strings + allowed keywords: [references/manifest-schema.md](references/manifest-schema.md#schema-file-names-are-fixed).
+> **The schema file name is fixed.** Pass any schema file to `--input-schema` / `--output-schema`; the CLI saves it as `agents/<path>/input_schema.json` / `output_schema.json`. Don't point the manifest key at another name, which breaks every CLI command in the app. The bound schema is re-validated against the agent's model at deploy (unsupported keywords like `minimum`/`maximum` surface only in App manager "Show errors"). Full error strings + allowed keywords: [references/manifest-schema.md](references/manifest-schema.md#schema-file-names-are-fixed).
 
 ### Keeping a large-JSON agent from bailing to prose or timing out
 
@@ -123,7 +123,7 @@ System prompts live at `agents/<path>/system_prompt.txt`; KB files at `knowledge
 
 `model` and `tools` have **no CLI flags**. `foundry agents create` always writes `model: ""` and omits `tools`. Configuring them means editing `manifest.yml` directly.
 
-> **This is a narrow, explicit exception to the plugin-wide rule against editing `manifest.yml`** (which protects the CLI-owned `id`, `path`, `entrypoint`, scopes). The complete list of allowed hand-edits: `model`, `tools`, and `exposure` keys under `ai.agents[]`; a schema key naming the wrong file; and the KB rename in [knowledge-bases](references/knowledge-bases.md#changing-a-deployed-knowledge-base). Leave everything else alone.
+> **This is a narrow, explicit exception to the plugin-wide rule against editing `manifest.yml`** (which protects the CLI-owned `id`, `path`, `entrypoint`, schemas). `development-workflow`'s hand-edit rule has the full list. Here it covers `model`, `tools`, and `exposure` (set at create by `--expose-*`, changed after only in the manifest), and the [KB rename](references/knowledge-bases.md#changing-a-deployed-knowledge-base).
 
 - **`model`** — **never invent a model ID** (there's no client-side list, so a made-up ID validates locally and fails server-side at deploy). Nothing supplied → leave `""` (platform default). User named one → write it verbatim and note it's only checked at deploy; don't guess a "close enough" ID. Already set → leave it.
 - **`tools`** — a list of `<type>:<reference>` strings, not validated client-side. See below.
@@ -140,7 +140,7 @@ System prompts live at `agents/<path>/system_prompt.txt`; KB files at `knowledge
 | `--expose-agent-as-tool` | `agent_as_tool` | Agent can be invoked as a tool by other agents |
 | `--expose-workflow-system-action` | `workflows.system_action` | Agent is published as an app-scoped Fusion action |
 
-Three behaviors worth knowing:
+Behaviors worth knowing:
 
 - **No flag means unreachable, even by your own app.** With no `--expose-*` flag the `exposure` block is omitted entirely when nothing is exposed (the same as all three `false`) — an absent block is correct, not a missing default to "repair" — and no workflow can call the agent. For an agent used only by this app's automations, pass `--expose-workflow-system-action` alone; it stays out of Charlotte chat. Call it from the app's workflows as `ai_agents.<agent name>`, never a generic LLM action with the prompt copied inline ([workflow-invocation](references/workflow-invocation.md)).
 - **`ai_agents.<name>` binds only to an agent in this app's `ai.agents` block.** The alias resolves against that agent's manifest `name`, nothing else. An agent already in the CID but not in this app's manifest (one built in Charlotte AI > AgentWorks, say) has no manifest entry, so `ai_agents.<its name>` resolves to nothing. A workflow can reach such an agent only by its resolved `<uuid>_<cid>` action ID, which differs in every CID, so the workflow won't port. To make it portable, recreate it as a manifest agent (a new, app-owned copy, not a link).
@@ -189,13 +189,9 @@ Charlotte chat and the app's own workflows (`ai_agents.<agent name>`) invoke an 
 |---------|-------|-----|
 | `must be at least 5 characters long` | Name under 5 chars at create | Lengthen the name; `kb` and `agent` are both too short |
 | `invalid value for --description` | Description under 3 chars | Write a real description or omit `-d` |
-| `references knowledge base "X" which is not defined` | Agent created before its KB | Create the KB first, then re-run the agent command |
 | `flag --files is required when --no-prompt flag is used` | KB create without `--files` | KBs must ship at least one file |
-| `input_schema is required when input_format is json` | Format/schema mismatch | Pass the paired `--input-schema` |
-| `--input-schema is required when --expose-agent-as-tool is set` | Agent exposed as a tool with no declared signature | Add `--input-schema`, or drop the exposure flag |
 | `input_schema is required when exposure.agent_as_tool is true` | Hand-added `agent_as_tool` to an agent with no input schema | Add `input_schema` to that agent, or set the flag back to `false` |
 | `flag --name is required when --no-prompt flag is used` | `delete` without `--name` | Pass the artifact name as it appears in `manifest.yml` |
-| `still referenced by agent(s): Y` | Deleting a KB an agent still lists | Delete the agent first, or remove the KB from its `knowledge_bases` |
 | `file <name> already exists` | Re-running KB create over existing files | Delete the file or the KB directory first. As a deploy `409`: see [knowledge-bases](references/knowledge-bases.md) |
 | System prompt is a file path string | Typo'd `--system-prompt` path fell back to inline text | Read back `agents/<path>/system_prompt.txt` |
 | KB file missing after deploy | The packager ignores any path containing `svg` (any case), not just `.svg` files | Rename it; convert SVGs to PNG |
@@ -207,7 +203,6 @@ Charlotte chat and the app's own workflows (`ai_agents.<agent name>`) invoke an 
 | `model <id> does not support structured output` at deploy | `json_with_schema` on a model without it (newer Claude models such as Opus 4.7+ and Sonnet 5+, and Nemotron) | Use `output_format: json` for that agent, or a model that supports it (`openai.gpt-5.5` does) |
 | Two agents with the same name in Charlotte AI > AgentWorks | `agents delete` (or removing the `ai` block) + redeploy orphaned the old agent | Can't be deleted or disabled (code `1012` "Foundry app attribution mismatch"). Leave it, ask support, or `foundry apps delete` |
 | Deploy fails with `model <id> is not available`, and still fails after setting `model: ""` | Model IDs are CID-specific, and a failed deploy leaves the pinned model on the platform-side agent | Pick an ID from `/agentic-studio/queries/models/v1` in that CID, or remove the agent and create it again |
-| `400` when invoking an agent with `credit_cents_limit` | Value below the undocumented floor | Pass `100` or more |
 | Deploy fails with Falcon Fusion SOAR `(2015) action with <uuid>_<cid> does not exist` | Workflow references an AgentWorks agent that isn't published yet | Publish the agent in Charlotte AI > AgentWorks, then deploy. For the other cause of 2015, see [workflow-invocation.md](references/workflow-invocation.md) |
 | Agent's JSON won't `JSON.parse`, or the action times out (observed at about 10 minutes) | Prose preamble before the JSON, or output/reasoning volume too high (not input size) | Output contract (top-N caps, terse fields, "no preamble"); for an AgentWorks agent, lower **Reasoning Effort** in **Model settings**; split only if still overflowing; client-side JSON salvage as fallback |
 

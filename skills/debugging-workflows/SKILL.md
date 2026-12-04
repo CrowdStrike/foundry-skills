@@ -93,8 +93,6 @@ The `functions-development` skill's `references/testing-patterns.md` has the oth
 
 ### Function Execution & Log Retrieval (Deployed Functions)
 
-> **Requires Foundry CLI 2.1.0+.** These commands do not exist in CLI 2.0.x.
-
 For testing against the deployed Lambda (not local Docker), use the execution commands:
 
 ```bash
@@ -155,6 +153,8 @@ When a released UI fix doesn't show, grep the built bundle directory (`dist/`) f
 foundry version         # Check CLI version
 foundry profile list --no-prompt  # Profiles; the first line is the active one
 ```
+
+For more detail on a failing command, add `--verbose` or check the CLI log file: [references/cli-diagnostics.md](references/cli-diagnostics.md).
 
 ### Step 2: Authentication
 
@@ -229,37 +229,23 @@ active_profile: ci-profile
 
 Add `--no-prompt` to every command whose `--help` lists it. `apps list`, `apps list-deployments`, `ui extensions list-sockets`, `login`, `version`, `completion`, and `help` don't (`apps delete` also needs `--force-delete`). Provide all required flags explicitly — run `foundry <command> --help` to identify them.
 
-### Auth Works Locally but Fails in CI
-
-The CI environment has no `~/.config/foundry/configuration.yml`. Set environment variables in CI pipeline configuration — they override local config.
-
 ## Common Issue Patterns
+
+Symptoms the Quick Diagnosis tree above doesn't cover:
 
 | Symptom | Likely Cause | First Action |
 |---------|--------------|--------------|
-| `foundry login` hangs | Headless environment | Use env vars or `profile create --no-prompt` |
-| Any command hangs | Missing `--no-prompt` or required flags | Add flags, run `--help` |
-| Deploy hangs indefinitely | Manifest validation issue | Check YAML syntax, deploy again |
-| `foundry ui run` fails on new app | Backend not deployed | Run `foundry apps deploy` first |
-| API calls return 403 | Insufficient OAuth scopes | Review manifest oauth section |
-| Deploy fails silently | Tenant missing required module (SKU) | Verify tenant has Falcon module for scopes |
-| Deployment `Failed`, CLI gives no reason | `apps logs` names the artifact, not the cause | `foundry apps logs --deployment-id <id> --level error`, then App manager > app > "Show errors (N)" |
 | Scope, path, or entrypoint error | Allowlist or 2.1.3 checks | [references/manifest-validation-errors.md](references/manifest-validation-errors.md) |
-| `deployment is currently in progress` from `validate` | A deploy is still running | Poll `foundry apps list-deployments` until it settles, then retry |
 | Local server won't start | Port conflicts | Free the port by stopping the process holding it (`lsof -i :<port>`); `ui run` and `functions run` have no port flag |
-| Auth works locally, fails in CI | No config file in CI | Set `FOUNDRY_API_CLIENT_ID` env vars |
-| `connection issue` in a sandboxed agent | Denied write to the CLI's token cache | Grant write to `~/.config/foundry/`; the token refresh is expected |
-| Tenant command works for user, not agent | Agent network sandbox | Request elevation, then retry once |
 | Page 404 after deploy/release | App not installed from App Catalog | Install from catalog, wait for propagation |
 | Page 404 on new cloud only | Cloud-specific IDs in manifest | Strip IDs with yq before deploying to new cloud |
 | Blank page, no CORS errors | Vite `root` changed from `src` | Restore `root: 'src'` in vite.config.js |
-| Blank page with CORS errors | `noAttr()` removed from vite.config.js | Restore the `noAttr()` plugin in vite.config.js |
 | Blank page, no errors in console | `falcon.connect()` not awaited | The platform iframe stays blank until the postMessage handshake completes — add `await falcon.connect()` before any rendering |
 | Data not appearing after writes | Schema mismatch or missing error check | Verify field names/enums match schema exactly; check `result?.errors?.length` after writes |
 | Dialog white background in dark mode | Older falcon-shoelace or a custom panel (0.4.0 dialogs follow the theme) | Set `--sl-panel-background-color: var(--ground-floor)` on the element |
 | App install fails with no detail | Workflow CEL expression error | Test API integration in console, then inspect workflow editor for errors |
 | App install fails with `Install failed`, distributor log shows `contains unknown variable` | Undeclared `response_schema` property | [Response Schema Mismatch](references/response-schema-mismatch.md) — deploy **and release** the fix |
-| Releases stuck "In progress", or `(409). app cannot be updated from an "Updating" state` | A release whose install-time update failed (often a workflow data pill error deploy didn't catch), with later releases stalled behind it | Stop retrying; open a CrowdStrike support ticket (app_id + deployment id + CID + region + time); cold-deploy a fresh app_id under a new name to keep shipping |
+| Releases stuck "In progress", or `(409). app cannot be updated from an "Updating" state` | A release whose install-time update failed (often a workflow data pill error deploy didn't catch), with later releases stalled behind it | Stop retrying; open a CrowdStrike support ticket (app_id + deployment id + CID + region + time). To keep shipping, deploy a new app (Jammed Release Pipeline below) |
 | Console errors `deserializeSitemap`/`loadSitemapFromLegacy` + `/api2/uilogging 400` | Falcon console shell (`maverick.js`), not your app | Ignore; non-fatal (the console falls back to its default navigation). Nothing in the app causes or fixes it |
 
 ## Debugging App Install Failures
@@ -276,11 +262,6 @@ Claude Code reads images directly, so a screenshot is often the fastest way to d
 
 ## Recovery Strategies
 
-### Profile Corruption
-1. Delete corrupted profile: `foundry profile delete --name <name> --no-prompt`
-2. Re-authenticate with `foundry login`
-3. Validate with test deployment
-
 ### Development Server
 1. Kill existing processes: `pkill -f "foundry ui"`
 2. Clear node_modules and reinstall
@@ -295,7 +276,7 @@ Don't restore `manifest.yml` from git (`git checkout manifest.yml`) after a depl
 
 ### Jammed Release Pipeline
 
-One release whose install-time update fails can jam the pipeline: it stays "In progress", and every later release stalls behind it, even after the cause is fixed. A common trigger is a workflow error deploy doesn't catch, such as `property "input" contains unknown variable "<action>.response"` (see [Function Output Schema Mismatch](#function-output-schema-mismatch) above); a Minor or Patch release updates installed apps automatically, that update fails, and the release never finishes. Before releasing a changed workflow, open it in the Falcon Fusion SOAR editor (or App manager **Show errors**) and fix any reported errors. The queue cannot be cleared from the CLI — it needs a CrowdStrike support ticket (force-uninstall / clear the release queue). Don't retry releases blindly once one is stuck. Practical escape to keep shipping meanwhile: deploy it as a new app. Strip the provisioned IDs with the `yq` command in `development-workflow` → Multi-Cloud Deployment and give the app a new `name` (the stuck app still holds the old one, so reusing it fails with `an app with the provided name already exists`). A new app has to be installed again, its install settings entered again, and its collections start empty, so tell the user before you do it. For the support ticket, give them app_id + deployment id + CID + region + approximate time. The CLI emits no trace ID even with `--verbose` — pull `meta.trace_id` from the console `/api2/...` response in the browser DevTools Network tab.
+One release whose install-time update fails can jam the pipeline: it stays "In progress", and every later release stalls behind it, even after the cause is fixed. A common trigger is a workflow error deploy doesn't catch, such as `property "input" contains unknown variable "<action>.response"` (see [Function Output Schema Mismatch](#function-output-schema-mismatch) above); a Minor or Patch release updates installed apps automatically, that update fails, and the release never finishes. Before releasing a changed workflow, open it in the Falcon Fusion SOAR editor (or App manager **Show errors**) and fix any reported errors. The queue cannot be cleared from the CLI — it needs a CrowdStrike support ticket (force-uninstall / clear the release queue). Don't retry releases blindly once one is stuck. To keep shipping meanwhile, deploy it as a new app (step 2 of Reserved Names and Re-Provisioning in `development-workflow`'s `references/advanced-patterns.md`). The stuck app still holds the old name, so reusing it fails with `an app with the provided name already exists`, and the new app has to be installed again, its install settings entered again, and its collections start empty, so tell the user first. For the support ticket, give them app_id + deployment id + CID + region + approximate time. The CLI emits no trace ID even with `--verbose` — pull `meta.trace_id` from the console `/api2/...` response in the browser DevTools Network tab.
 
 ## Pre-Escalation Checklist
 

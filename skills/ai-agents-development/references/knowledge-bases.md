@@ -56,7 +56,7 @@ Files in a deployed knowledge base are write-once. Changing a file's content und
 
 Every agent that lists the KB then fails as a dependent artifact (`Dependent artifact failed (400)`, "Fix the failed dependent Knowledge base with name ..."). The reason appears only in App manager "Show errors", not in the CLI.
 
-To ship new text, deploy it as a new knowledge base:
+To ship new text, deploy it as a new knowledge base. This is step 1 of **Reserved Names and Re-Provisioning** in `development-workflow`'s `references/advanced-patterns.md`, with the KB's own path rule:
 
 1. Set the entry's `name` to a new name and `path` to the sanitized new name (every character outside `[a-zA-Z0-9-_]` becomes `_`, then leading and trailing `_` are trimmed, so `Threat Intel Docs (v2)` becomes `Threat_Intel_Docs__v2`). Rename the directory under `knowledge-bases/` to match `path`.
 2. Delete the entry's `id` key so the next `foundry apps validate` or `foundry apps deploy` assigns a new one.
