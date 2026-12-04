@@ -432,7 +432,7 @@ export default defineFoundryConfig({ retries: 2 });
 
 ## Reference Implementations
 
-All [CrowdStrike/foundry-sample-*](https://github.com/CrowdStrike?q=foundry-sample) apps have e2e tests using this library. These four show distinct patterns:
+Most [CrowdStrike/foundry-sample-*](https://github.com/CrowdStrike?q=foundry-sample) apps have e2e tests using this library (`foundry-sample-template` has none). These four show distinct patterns:
 
 | App | Pattern |
 |-----|---------|

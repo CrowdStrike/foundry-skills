@@ -34,13 +34,13 @@ foundry workflows create --name "my-workflow" --spec /tmp/workflow.yaml --no-pro
 ### Discover Available Actions and Triggers
 
 ```bash
-foundry workflows actions view --name "send email" --no-prompt              # Look up by name
-foundry workflows actions view --name "send email" --no-prompt --output-schema  # Output schema
-foundry workflows actions view --name "send email" --no-prompt --mock       # Mock output
-foundry workflows triggers view --no-prompt                                 # List triggers
+foundry workflows actions view --name "send email" --no-prompt   # List every match
+foundry workflows actions view --name "ClickSend - Send Email" --no-prompt --output-schema
+foundry workflows actions view --name "ClickSend - Send Email" --no-prompt --mock
+foundry workflows triggers view --no-prompt                      # List triggers
 ```
 
-> **Always use `--no-prompt` on `actions view`/`triggers view`** — without it, multiple or partial matches trigger an interactive prompt that fails in headless environments (`Error: no TTY available`); with it, matches are listed non-interactively. The bundled `action_search.py` works without a manifest directory — see [references/action-discovery.md](references/action-discovery.md).
+> **Use `--no-prompt` on `actions view`/`triggers view`**: without it, multiple matches prompt and fail headless (`no TTY available`); with it they're listed. `--output-schema` and `--mock` need a `--name` matching exactly one action, or they fail with "multiple actions match". The bundled `action_search.py` works without a manifest directory — see [references/action-discovery.md](references/action-discovery.md).
 
 ## Workflow Structure
 

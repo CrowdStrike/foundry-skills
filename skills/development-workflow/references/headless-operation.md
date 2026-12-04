@@ -75,9 +75,12 @@ Commands that prompt for user input support `--no-prompt` to suppress prompts an
 **Commands that do NOT exist** (do not attempt these):
 - `foundry apps init` — use `foundry apps create` instead
 
-## TTY Errors from the Enhanced UI
+## TTY Errors
 
-`Error: could not open a new TTY: open /dev/tty: device not configured`, or garbled progress output, comes from a CLI older than v2.0.1, which added automatic headless detection. Upgrade the CLI to at least the 2.1.3 minimum (`brew upgrade crowdstrike/foundry-cli/foundry`).
+Two different errors mention a terminal:
+
+- **`Error: could not open a new TTY: open /dev/tty: device not configured`**, or garbled progress output, comes from a CLI older than v2.0.1, which added automatic headless detection for its progress display. Upgrade to at least the 2.1.3 minimum (`brew upgrade crowdstrike/foundry-cli/foundry`).
+- **`no TTY available: provide content via files or command-line flags`** is current behavior. A command that needs a value it wasn't given tries to prompt, and with no terminal it fails. Pass the missing values as flags. With `--no-prompt` the error names each missing flag instead (`flag --cid is required when --no-prompt flag is used`), so add `--no-prompt` to every command to get the specific message. An assistant that gives commands a pseudo-terminal can wait on the prompt instead of failing, which looks like a hang.
 
 ## US-GOV-1 Headless Configuration
 

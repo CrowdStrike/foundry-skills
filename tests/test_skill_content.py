@@ -1704,3 +1704,34 @@ class TestChangeLogExamples:
                         if value != "..." and len(value) < 5:
                             too_short.append(f"{os.path.relpath(path, _ROOT)}:{lineno}: {value!r}")
         assert not too_short, f"the CLI rejects change logs under 5 characters: {too_short}"
+
+
+class TestAgentSchemaRows:
+    """The input and output schema rows describe the same file-name rule in the same terms."""
+
+    REF = "skills/ai-agents-development/references/manifest-schema.md"
+
+    def test_input_and_output_rows_say_the_same_thing(self):
+        rows = {name: line for line in _read_skill(self.REF).splitlines()
+                for name in ("input_schema", "output_schema")
+                if line.startswith(f"| {name.split('_')[0].capitalize()} schema |")}
+        assert set(rows) == {"input_schema", "output_schema"}
+        for name, line in rows.items():
+            assert f"Must be `{name}.json`" in line and "the deploy backend reads only that name" in line
+            assert "rejects any other value, or an inline schema, on every manifest load" in line, name
+            assert "CLI 2.1" not in line, f"{name}: the minimum CLI is 2.1.3, so a version caveat is stale"
+
+
+class TestActionsViewExamples:
+    """`--output-schema` and `--mock` fail when the name matches several actions, so the examples use a full name."""
+
+    SKILL = "skills/workflows-development/SKILL.md"
+
+    def test_single_result_flags_are_not_shown_with_a_broad_name(self):
+        lines = [l for l in _read_skill(self.SKILL).splitlines()
+                 if "workflows actions view" in l and ("--output-schema" in l or "--mock" in l)]
+        assert lines, "the skill stopped showing --output-schema and --mock"
+        for line in lines:
+            name = re.search(r'--name "([^"]+)"', line).group(1)
+            assert name != name.lower(), f"{name!r} looks like a search phrase, not an exact action name: {line}"
+        assert "matching exactly one action" in _read_skill(self.SKILL)
