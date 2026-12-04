@@ -89,7 +89,7 @@ workflows:
 
 Trigger type and schedule are defined inside the workflow YAML file (via `trigger:` block), not in the manifest. The manifest only declares the workflow name, path, and optional permissions.
 
-> RTR scripts aren't supported in certified apps (CrowdStrike Store), only in custom apps. To create one or a saved search and call it from a workflow, see [references/rtr-scripts-and-saved-searches.md](references/rtr-scripts-and-saved-searches.md).
+> RTR scripts work in custom apps only, not certified (CrowdStrike Store) ones. App RTR scripts and saved searches: [references/rtr-scripts-and-saved-searches.md](references/rtr-scripts-and-saved-searches.md).
 
 ## Calling Functions from Workflows
 
@@ -186,8 +186,7 @@ See [references/advanced-patterns.md](references/advanced-patterns.md) for workf
 | Task | Reference |
 |------|-----------|
 | Reading alerts/detections: Event Query vs. source-of-truth API | [references/event-query-vs-api.md](references/event-query-vs-api.md) |
-| Full workflow examples | [references/workflow-examples.md](references/workflow-examples.md) |
-| App RTR scripts and saved searches | [references/rtr-scripts-and-saved-searches.md](references/rtr-scripts-and-saved-searches.md) |
+| Full workflow examples; app RTR scripts and saved searches | [workflow-examples.md](references/workflow-examples.md), [rtr-scripts-and-saved-searches.md](references/rtr-scripts-and-saved-searches.md) |
 | Platform action discovery via API | [references/action-discovery.md](references/action-discovery.md) |
 | CEL expressions (patterns, has() vs null, extensions, schemaless, extension functions) | [references/cel-expressions.md](references/cel-expressions.md) |
 | Pagination strategies | [references/pagination-patterns.md](references/pagination-patterns.md) |
