@@ -1121,16 +1121,19 @@ class TestResponseSchemaMismatch:
 
     def _fix_steps(self, path):
         """The numbered steps under a reference's ### Fix heading, in order."""
-        section = _read_skill(path).split("### Fix", 1)[1].split("\n#", 1)[0]
-        return re.findall(r"^\d+\.\s+(.+)$", section, re.M)
+        section = re.search(r"^### Fix[ \t]*\n(.*?)(?=^#{1,3} |\Z)", _read_skill(path), re.M | re.S)
+        assert section, f"{path}: missing ### Fix heading"
+        items = re.findall(r"^\d+\.[ \t]+(.+(?:\n[ \t]+\S.*)*)", section[1], re.M)
+        return [" ".join(item.replace("**", "").split()) for item in items]
 
     @pytest.mark.parametrize("path", FIX_REFS)
     def test_fix_releases_before_installing(self, path):
         """Install uses the released version, so a deploy alone reinstalls the broken release."""
         steps = self._fix_steps(path)
         # The action each step tells you to take, not a passing mention ("what install uses").
-        release = next((i for i, s in enumerate(steps) if re.search(r"\band release\b|\brelease the\b", s, re.I)), None)
-        install = next((i for i, s in enumerate(steps) if re.search(r"\b(?:then )?(?:un)?install (?:or update to )?the new release\b", s, re.I)), None)
+        release = next((i for i, s in enumerate(steps) if re.match(r"(?:deploy and )?release the\b", s, re.I)), None)
+        install = next((i for i, s in enumerate(steps)
+                        if re.search(r"(?:^|, )(?:then )?install (?:or update to )?the new release\b", s, re.I)), None)
         assert release is not None, f"{path}: no Fix step releases the fix"
         assert install is not None, f"{path}: no Fix step installs the new release"
         assert release < install, f"{path}: Fix must release before it installs"
@@ -1138,8 +1141,9 @@ class TestResponseSchemaMismatch:
     @pytest.mark.parametrize("path", FIX_REFS)
     def test_stuck_install_uninstalls_first(self, path):
         """The App Catalog has no retry for a failed install, so the app has to be uninstalled."""
-        step = next((s for s in self._fix_steps(path) if "Install Failed" in s), "")
-        assert "uninstall" in step.lower(), f"{path}: Fix doesn't say to uninstall an app stuck in Install Failed"
+        recovery = r"^If the app is stuck in Install Failed, uninstall(?: first)?, then install the new release\b"
+        assert any(re.match(recovery, step, re.I) for step in self._fix_steps(path)), \
+            f"{path}: Fix must say to uninstall an app stuck in Install Failed before installing again"
 
     def test_no_unverifiable_claims(self):
         content = _read_skill(self.REF)

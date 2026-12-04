@@ -592,20 +592,20 @@ cleanup
 cat > "${TEST_SPEC_PREFIX}-3-10b.json" <<'EOF'
 {"openapi":"3.0.0","info":{"title":"Test","version":"1.0"},"paths":{}}
 EOF
-mkdir -p /tmp/foundry-test-fake-bin
-cat > /tmp/foundry-test-fake-bin/python3 <<'EOF'
+FAKE_HOME_3_10B="$TEST_TMP_DIR/3-10b-home"
+FAKE_BIN_3_10B="$TEST_TMP_DIR/3-10b-bin"
+mkdir "$FAKE_HOME_3_10B" "$FAKE_BIN_3_10B"
+cat > "$FAKE_BIN_3_10B/python3" <<'EOF'
 #!/usr/bin/env bash
 echo "ModuleNotFoundError: No module named 'yaml'" >&2
 exit 1
 EOF
-chmod +x /tmp/foundry-test-fake-bin/python3
+chmod +x "$FAKE_BIN_3_10B/python3"
 # An empty HOME keeps the hook from finding a real managed venv under
-# ~/.cache/claude-code-foundry, which it prefers over python3 on PATH; with one
-# present, the fake python3 never runs and this test can't fail the hook.
-FAKE_HOME_3_10B=$(mktemp -d)
-OUTPUT=$(HOME="$FAKE_HOME_3_10B" PATH="/tmp/foundry-test-fake-bin:$PATH" run_spec_hook "${TEST_SPEC_PREFIX}-3-10b.json")
-rm -rf /tmp/foundry-test-fake-bin "$FAKE_HOME_3_10B"
+# ~/.cache/claude-code-foundry, which it prefers over python3 on PATH.
+OUTPUT=$(HOME="$FAKE_HOME_3_10B" PATH="$FAKE_BIN_3_10B:$PATH" run_spec_hook "${TEST_SPEC_PREFIX}-3-10b.json")
 assert_json_field "$OUTPUT" '.hookSpecificOutput.permissionDecision' "deny" "3.10b adapter dependency failure → BLOCK"
+assert_contains "$OUTPUT" "ModuleNotFoundError: No module named 'yaml'" "3.10b reports the injected adapter error"
 assert_contains "$OUTPUT" "setup-python-venv.sh" "3.10b dependency failure points to the venv setup script"
 
 # 3.10c — Swagger 2.0 JSON → BLOCK and point at the adapter, original spec untouched
