@@ -1802,3 +1802,28 @@ class TestChangeLogExamples:
                         if value != "..." and len(value) < 5:
                             too_short.append(f"{os.path.relpath(path, _ROOT)}:{lineno}: {value!r}")
         assert not too_short, f"the CLI rejects change logs under 5 characters: {too_short}"
+
+
+class TestNGSIEMQueryUseCase:
+    """Agents that picked this use case copied FoundryLogScale.execute_dynamic and failed the query eval.
+
+    functions-falcon-api and the published samples query with NGSIEM on search-all.
+    """
+
+    USE_CASE = "use-cases/ngsiem-query-export.md"
+
+    def _python(self):
+        return re.findall(r"```python\n(.*?)```", _read_skill(self.USE_CASE), re.S)
+
+    def test_query_examples_use_ngsiem_on_search_all(self):
+        queries = [block for block in self._python() if "start_search" in block]
+        assert queries, f"{self.USE_CASE}: no NGSIEM start_search example"
+        assert all('repository="search-all"' in block for block in queries)
+
+    def test_no_example_queries_with_foundry_logscale(self):
+        for block in self._python():
+            assert "execute_dynamic" not in block, f"{self.USE_CASE}: query with NGSIEM, not FoundryLogScale.execute_dynamic"
+
+    def test_description_names_the_ngsiem_search_api(self):
+        description = re.search(r"^description: (.*)$", _read_skill(self.USE_CASE), re.M)[1]
+        assert "NGSIEM" in description and "FoundryLogScale" not in description
