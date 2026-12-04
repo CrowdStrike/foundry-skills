@@ -1796,5 +1796,15 @@ class TestFunctionIntegrationResponseShape:
         assert not any("resources" in block and "response_body" in block for block in python), \
             "a Python example must not read the foundry-js resources[0].response_body wrapper"
 
+    def test_python_example_checks_the_status_before_reading_the_body(self):
+        """A comment saying to check isn't code an agent copies; the example must branch on it."""
+        python = [block for block in re.findall(r"```python\n(.*?)```", self._calling_section(), re.S)
+                  if "execute_command_proxy" in block]
+        assert python, "the calling section needs a Python execute_command_proxy example"
+        block = python[0]
+        check = re.search(r'^if response\["status_code"\] >= 400:\n +return ', block, re.M)
+        assert check, "the example must return on response[\"status_code\"] >= 400"
+        assert check.start() < block.index('response["body"]["result"]'), "check the status before reading the body"
+
     def test_says_the_resources_wrapper_is_foundry_js_only(self):
         assert re.search(r"`resources\[0\]\.response_body` wrapper is foundry-js only", self._calling_section())

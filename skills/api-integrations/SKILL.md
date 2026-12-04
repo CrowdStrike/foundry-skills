@@ -50,7 +50,7 @@ CrowdStrike Falcon API
 
 ### 1. Download the vendor's spec
 
-**NEVER write an OpenAPI spec from scratch when the vendor publishes one.** Hand-written specs produce incorrect response schemas, miss required parameters, and lack proper security definitions. Download the vendor's spec even if it has hundreds of endpoints — Foundry handles large specs fine. Do NOT rationalize writing a "focused" or "minimal" spec because the vendor spec is big.
+**NEVER write an OpenAPI spec from scratch when the vendor publishes one.** Hand-written specs get response schemas, required parameters, and security definitions wrong. Download the vendor's spec even with hundreds of endpoints; Foundry handles large specs. Do NOT rationalize writing a "focused" or "minimal" spec because the vendor spec is big.
 
 1. **Ask the user** if they have a local copy or know where to download it
 2. **Browse the repo first, don't guess URLs.** List its YAML and JSON files in one call (`HEAD` is the default branch), then download the spec with `curl`.
@@ -94,7 +94,7 @@ Foundry's UI import handles large/complex specs. Don't trim or simplify vendor s
 foundry api-integrations create --name "VendorApi" --description "Vendor API" --spec /tmp/VendorApi.yaml --no-prompt
 ```
 
-> **Always include `--description`** with `api-integrations create`. Even with `--no-prompt`, the CLI still interactively prompts for the optional description if omitted, causing `Error: EOF`. The value is capped at **50 characters** (`input must be at most 50 characters long`) — shorter than the 500-character limit other artifacts allow.
+> **Always include `--description`** with `api-integrations create`. Without it, the CLI prompts for one even under `--no-prompt` and fails with `Error: EOF`. It's capped at **50 characters** (`input must be at most 50 characters long`), not the 500 other artifacts allow.
 
 **Done.** For most integrations, this is all you need. Validate immediately after registering (`foundry apps validate --no-prompt`).
 
@@ -228,10 +228,10 @@ const body = response.resources?.[0]?.response_body;
 
 ```python
 response = APIIntegrations().execute_command_proxy(definition_id="ServiceNow", operation_id="getIncident")
-incident = response["body"]["result"]   # after checking response["status_code"]
+if response["status_code"] >= 400:
+    return Response(code=response["status_code"], errors=[APIError(code=response["status_code"], message=str(response["body"]))])
+incident = response["body"]["result"]   # ServiceNow's own JSON
 ```
-
-For full Python, Go, and UI examples, see [references/calling-patterns.md](references/calling-patterns.md).
 
 ## Efficiency Rules
 
