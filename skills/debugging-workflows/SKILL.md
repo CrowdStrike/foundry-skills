@@ -156,6 +156,8 @@ foundry version         # Check CLI version
 foundry profile list --no-prompt  # Profiles; the first line is the active one
 ```
 
+For more detail on a failing command, add `--verbose` or check the CLI log file: [references/cli-diagnostics.md](references/cli-diagnostics.md).
+
 ### Step 2: Authentication
 
 ```bash
@@ -228,10 +230,6 @@ active_profile: ci-profile
 ### Command Hangs Waiting for Input
 
 Add `--no-prompt` to every command whose `--help` lists it. `apps list`, `apps list-deployments`, `ui extensions list-sockets`, `login`, `version`, `completion`, and `help` don't (`apps delete` also needs `--force-delete`). Provide all required flags explicitly — run `foundry <command> --help` to identify them.
-
-### Auth Works Locally but Fails in CI
-
-The CI environment has no `~/.config/foundry/configuration.yml`. Set environment variables in CI pipeline configuration — they override local config.
 
 ## Common Issue Patterns
 
