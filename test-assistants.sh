@@ -107,8 +107,10 @@ PARALLEL=1   # each group in parallel; --sequential to disable
 LOG_DIR="/tmp/foundry-assistant-test"
 SKILL_HOME="$HOME/.agents/skills"
 STASH="$LOG_DIR/stashed-symlinks"
-CODEX_CACHE_STASH="$LOG_DIR/stashed-codex-cache"
-CODEX_CACHE_ORIGIN="$LOG_DIR/stashed-codex-cache.origin"
+export CODEX_STASH_DIR="$LOG_DIR/stashed-codex-cache"
+export CODEX_STASH_ORIGIN="$LOG_DIR/stashed-codex-cache.origin"
+# shellcheck source=scripts/codex-cache-stash.sh
+source "$REPO/scripts/codex-cache-stash.sh"
 # Antigravity loads plugins only from ~/.gemini/config/plugins, never from
 # ~/.agents/skills. The swap that points it at this repo lives in its own tested
 # helper; its stash is under ~/.gemini/config, not /tmp, because while a run is in
@@ -292,7 +294,6 @@ DISABLED_COPILOT=()
 DISABLED_AGY=()
 STASHED=0
 OURS=()                 # symlinks this script created, so we only ever remove our own
-CODEX_CACHE=""          # moved-aside Codex plugin cache, restored on exit
 
 # True if the path is a symlink into this repo — i.e. one of ours, safe to discard.
 points_into_repo() {
@@ -307,7 +308,7 @@ restore() {
   [ ${#DISABLED_COPILOT[@]} -gt 0 ] && had=1
   [ ${#DISABLED_AGY[@]} -gt 0 ] && had=1
   [ "$STASHED" -gt 0 ] && had=1
-  [ -n "$CODEX_CACHE" ] && had=1
+  [ -n "$CODEX_STASH_CACHE" ] && had=1
   [ "$AGY_SWAP_ACTIVE" -eq 1 ] && had=1
   [ "$CURSOR_STASH_MOVED" -gt 0 ] && had=1
   [ "$had" -eq 0 ] && return 0
@@ -324,10 +325,9 @@ restore() {
     agy plugin enable "$p" >/dev/null 2>&1 && vok "re-enabled agy plugin $p" || warn "could not re-enable agy plugin $p"
   done
   unlink_agy_plugin
-  if [ -n "$CODEX_CACHE" ] && [ -d "$CODEX_CACHE_STASH" ]; then
-    rm -rf "$CODEX_CACHE"
-    mv "$CODEX_CACHE_STASH" "$CODEX_CACHE" && vok "restored Codex plugin cache"
-    rm -f "$CODEX_CACHE_ORIGIN"
+  if [ -n "$CODEX_STASH_CACHE" ]; then
+    if codex_unstash; then vok "restored Codex plugin cache"
+    else warn "$CODEX_STASH_ERR"; fi
   fi
   if [ "$CURSOR_STASH_MOVED" -gt 0 ]; then
     if cursor_unstash; then vok "restored Cursor's installed plugins"
@@ -369,19 +369,10 @@ recover_orphans() {
   fi
   # Same hazard, bigger blast radius: an orphaned plugin cache means Codex is quietly
   # running with no plugins at all until someone reinstalls them.
-  if [ -d "$CODEX_CACHE_STASH" ] && [ -f "$CODEX_CACHE_ORIGIN" ]; then
-    local origin
-    origin=$(cat "$CODEX_CACHE_ORIGIN")
-    if [ -n "$origin" ] && [ ! -e "$origin" ]; then
-      mkdir -p "$(dirname "$origin")"
-      if mv "$CODEX_CACHE_STASH" "$origin"; then
-        rm -f "$CODEX_CACHE_ORIGIN"
-        recovered=$((recovered+1)); vok "recovered Codex plugin cache"
-      fi
-    fi
-  fi
-  if [ -e "$CODEX_CACHE_STASH" ]; then
-    warn "a Codex plugin cache is parked in ${CODEX_CACHE_STASH/#$HOME/\~} and its original spot is taken or unknown; move it back by hand"
+  if ! codex_recover; then
+    warn "${CODEX_STASH_ERR/#$HOME/\~}"
+  elif [ "$CODEX_STASH_RECOVERED" -eq 1 ]; then
+    recovered=$((recovered+1)); vok "recovered Codex plugin cache"
   fi
   # And for Antigravity: an interrupted run leaves a symlink where the installed
   # plugin belongs, with the real copy parked in the helper's stash.
@@ -480,21 +471,12 @@ isolate() {
   for cc in "$HOME"/.codex/plugins/cache/*/; do
     [ -d "$cc" ] || continue
     if find "$cc" -maxdepth 1 -name '*foundry*' -print -quit 2>/dev/null | grep -q .; then
-      # A stash recover_orphans couldn't put back is someone's only copy of a
-      # cache. Never overwrite it; leave this cache in place instead.
-      if [ -e "$CODEX_CACHE_STASH" ]; then
-        warn "a Codex plugin cache from an earlier run is still parked in ${CODEX_CACHE_STASH/#$HOME/\~}; move it back by hand. Codex results will be ambiguous until then"
-        break
-      fi
-      CODEX_CACHE="${cc%/}"
-      if mv "$CODEX_CACHE" "$CODEX_CACHE_STASH" 2>/dev/null; then
-        # Record where it came from, so a run that dies before restoring can be
-        # cleaned up by the next one instead of leaving Codex plugin-less.
-        printf '%s\n' "$CODEX_CACHE" > "$CODEX_CACHE_ORIGIN"
+      # codex_stash never overwrites a stash recover_orphans couldn't put back:
+      # that is someone's only copy of a cache, so this one stays in place instead.
+      if codex_stash "$cc"; then
         vok "moved Codex plugin cache aside"
       else
-        warn "could not move the Codex plugin cache; its results will be ambiguous"
-        CODEX_CACHE=""
+        warn "${CODEX_STASH_ERR/#$HOME/\~}. Codex results will be ambiguous"
       fi
       break
     fi
