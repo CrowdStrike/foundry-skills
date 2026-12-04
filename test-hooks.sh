@@ -599,8 +599,12 @@ echo "ModuleNotFoundError: No module named 'yaml'" >&2
 exit 1
 EOF
 chmod +x /tmp/foundry-test-fake-bin/python3
-OUTPUT=$(PATH="/tmp/foundry-test-fake-bin:$PATH" run_spec_hook "${TEST_SPEC_PREFIX}-3-10b.json")
-rm -rf /tmp/foundry-test-fake-bin
+# An empty HOME keeps the hook from finding a real managed venv under
+# ~/.cache/claude-code-foundry, which it prefers over python3 on PATH; with one
+# present, the fake python3 never runs and this test can't fail the hook.
+FAKE_HOME_3_10B=$(mktemp -d)
+OUTPUT=$(HOME="$FAKE_HOME_3_10B" PATH="/tmp/foundry-test-fake-bin:$PATH" run_spec_hook "${TEST_SPEC_PREFIX}-3-10b.json")
+rm -rf /tmp/foundry-test-fake-bin "$FAKE_HOME_3_10B"
 assert_json_field "$OUTPUT" '.hookSpecificOutput.permissionDecision' "deny" "3.10b adapter dependency failure → BLOCK"
 assert_contains "$OUTPUT" "setup-python-venv.sh" "3.10b dependency failure points to the venv setup script"
 

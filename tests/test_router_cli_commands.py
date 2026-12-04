@@ -77,12 +77,24 @@ def _help_commands(*args):
     return [line.split()[0] for line in block.splitlines() if line.startswith("  ") and line.split()]
 
 
-@pytest.mark.skipif(not shutil.which("foundry"), reason="Foundry CLI not installed")
-def test_inline_tree_matches_installed_cli():
+def _live_cli_commands():
+    """Every `foundry <command> [<subcommand>]` the installed CLI's --help lists."""
     skip = {"completion", "help", "version"}
-    live = {cmd: sorted(_help_commands(cmd)) for cmd in _help_commands() if cmd not in skip}
-    assert live == {cmd: sorted(subs) for cmd, subs in CLI_213.items()}, \
-        "the CLI's commands changed: update CLI_213 and CLI_COMMANDS in foundry-skill-router.sh"
+    top = [cmd for cmd in _help_commands() if cmd not in skip]
+    if not top:
+        pytest.skip("couldn't read commands from `foundry --help`; its layout may have changed")
+    for cmd in top:
+        subs = _help_commands(cmd)
+        yield from ([f"foundry {cmd} {sub}" for sub in subs] if subs else [f"foundry {cmd}"])
+
+
+@pytest.mark.skipif(not shutil.which("foundry"), reason="Foundry CLI not installed")
+def test_router_matches_every_installed_cli_command():
+    """The router recognizes each command the installed CLI offers, so a new CLI command
+    fails here until it's added to CLI_COMMANDS in foundry-skill-router.sh."""
+    pattern = _router_pattern()
+    missed = [cmd for cmd in _live_cli_commands() if not pattern.search(f"why does {cmd} fail?")]
+    assert not missed, f"foundry-skill-router.sh doesn't route these CLI commands: {missed}"
 
 
 def test_every_router_phrase_passes_the_early_exit():
