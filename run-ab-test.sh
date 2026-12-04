@@ -126,10 +126,17 @@ extract_green() {
   fi
 }
 
-# Copy test-skill.sh and its schema to /tmp so it works regardless of branch
-cp "$REPO_ROOT/test-skill.sh" /tmp/test-skill-enhanced.sh
-cp "$REPO_ROOT/test-result-schema.json" /tmp/test-result-schema.json
-chmod +x /tmp/test-skill-enhanced.sh
+# Copy test-skill.sh, with the schema and hook helper it loads from its own
+# directory, to a private dir so it works regardless of branch. It resolves both
+# relative to itself, so they must keep the repo's layout next to it.
+RUNNER_DIR="$AB_RESULTS_DIR/runner"
+rm -rf "$RUNNER_DIR"
+mkdir -p "$RUNNER_DIR/hooks"
+cp "$REPO_ROOT/test-skill.sh" "$RUNNER_DIR/test-skill.sh"
+cp "$REPO_ROOT/test-result-schema.json" "$RUNNER_DIR/test-result-schema.json"
+cp "$REPO_ROOT/hooks/manual-structure.sh" "$RUNNER_DIR/hooks/manual-structure.sh"
+chmod +x "$RUNNER_DIR/test-skill.sh"
+RUNNER="$RUNNER_DIR/test-skill.sh"
 
 # ── Baseline staleness check ─────────────────────────────────
 SKIP_RED=0
@@ -323,7 +330,7 @@ elif [ "$NO_SKILL" = "1" ]; then
   echo ""
 
   # Run with timeout (macOS compatible: background + kill)
-  /tmp/test-skill-enhanced.sh --save "$BASELINE_JSON" --runs 1 --dir "$RED_DIR" --no-plugin --skip-plugin-manage &
+  "$RUNNER" --save "$BASELINE_JSON" --runs 1 --dir "$RED_DIR" --no-plugin --skip-plugin-manage &
   TEST_PID=$!
   ( sleep "$BASELINE_TIMEOUT" && kill "$TEST_PID" 2>/dev/null && echo "" && echo "  Baseline timed out after ${BASELINE_TIMEOUT}s" ) &
   TIMER_PID=$!
@@ -341,7 +348,7 @@ else
   echo "========================================="
   echo ""
 
-  if /tmp/test-skill-enhanced.sh --save "$BASELINE_JSON" --runs "$RUNS" --dir "$RED_DIR" \
+  if "$RUNNER" --save "$BASELINE_JSON" --runs "$RUNS" --dir "$RED_DIR" \
     --plugin-dir "$MAIN_EXTRACT_DIR" --skip-plugin-manage; then
     RED_EXIT=0
   else
@@ -364,6 +371,20 @@ if [ "$SKIP_RED" != "1" ]; then
   cleanup_phase_apps "$RED_DIR"
   echo "  Done."
   echo ""
+fi
+
+# A baseline that failed to run leaves no new baseline.json, so GREEN would be
+# compared against an earlier run's numbers. Stop instead.
+if [ "${RED_EXIT:-0}" -ne 0 ] && [ "${RED_EXIT:-0}" -ne 2 ]; then
+  echo ""
+  echo "========================================="
+  echo "  ABORTING: the $BASELINE_REF baseline failed (exit $RED_EXIT)"
+  echo "========================================="
+  echo "  See the error above. GREEN is skipped, since it would be compared"
+  echo "  against a baseline from an earlier run."
+  rm -f "$BASELINE_SHA_FILE"
+  echo ""
+  exit "$RED_EXIT"
 fi
 
 # Abort if the API was unreachable during the RED phase
@@ -394,7 +415,7 @@ echo "  GREEN PHASE: Local branch skills"
 echo "========================================="
 echo ""
 
-/tmp/test-skill-enhanced.sh --save "$OPTIMIZED_JSON" --baseline "$BASELINE_JSON" --runs "$RUNS" --dir "$GREEN_DIR" \
+"$RUNNER" --save "$OPTIMIZED_JSON" --baseline "$BASELINE_JSON" --runs "$RUNS" --dir "$GREEN_DIR" \
   --plugin-dir "$GREEN_EXTRACT_DIR" --skip-plugin-manage
 
 echo ""

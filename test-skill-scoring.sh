@@ -140,6 +140,28 @@ assert_eq "other errors, successes, and assistant text don't count" "" "$(list_h
 assert_eq "a missing log has no blocks" "" "$(list_hook_blocks "$TMP_DIR/nope.log")"
 
 # ══════════════════════════════════════════════════════════════
+# run-ab-test.sh runs a copy of test-skill.sh outside the repo
+# ══════════════════════════════════════════════════════════════
+# test-skill.sh loads files from its own directory ($SCRIPT_DIR/...), so the
+# copy run-ab-test.sh makes needs each of them beside it. A copy without
+# hooks/manual-structure.sh died before its first trial and left the baseline
+# unrun (#219). Build the runner dir with run-ab-test.sh's own copy block.
+# shellcheck disable=SC2034  # read by the eval'd copy block
+AB_RESULTS_DIR="$TMP_DIR/ab"
+# shellcheck disable=SC2034
+REPO_ROOT="$SCRIPT_DIR"
+RUNNER=""
+eval "$(sed -n '/^RUNNER_DIR=/,/^RUNNER=/p' "$SCRIPT_DIR/run-ab-test.sh")"
+assert_eq "run-ab-test.sh copies the runner into its own dir" "$TMP_DIR/ab/runner/test-skill.sh" "$RUNNER"
+runner_dir=$(dirname "${RUNNER:-$TMP_DIR/none/x}")
+# Every file test-skill.sh reads relative to itself, taken from test-skill.sh.
+needed=$(grep -oE '"\$SCRIPT_DIR/[A-Za-z0-9_./-]+"' "$SCRIPT_DIR/test-skill.sh" | tr -d '"' | sed 's#^\$SCRIPT_DIR/##' | sort -u)
+assert_eq "test-skill.sh still loads its hook helper and schema" "hooks/manual-structure.sh test-result-schema.json" "$(echo $needed)"
+missing=""
+for f in $needed; do [ -f "$runner_dir/$f" ] || missing="$missing $f"; done
+assert_eq "the copied runner has every file test-skill.sh loads" "" "${missing# }"
+
+# ══════════════════════════════════════════════════════════════
 # Summary
 # ══════════════════════════════════════════════════════════════
 echo ""
