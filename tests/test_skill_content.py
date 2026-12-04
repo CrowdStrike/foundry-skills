@@ -8,6 +8,7 @@ No network or credentials needed; tests read skill files directly.
 import os
 import re
 
+import pytest
 import yaml
 
 _ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -1130,10 +1131,37 @@ class TestResponseSchemaMismatch:
         assert "contains unknown variable" in content
         assert "response_schema.json" in content
 
-    def test_fix_includes_release_step(self):
-        content = _read_skill(self.REF)
-        assert "release" in content.lower(), "fix must say deploy AND release"
-        assert "redeploy, and retry install" not in content
+    # Both references give the same recovery, so check them together.
+    FIX_REFS = (REF, "skills/workflows-development/references/response-schema-install-blocker.md")
+
+    def _fix_steps(self, path):
+        """The numbered steps under a reference's ### Fix heading, in order."""
+        section = re.search(r"^### Fix[ \t]*\n(.*?)(?=^#{1,3} |\Z)", _read_skill(path), re.M | re.S)
+        assert section, f"{path}: missing ### Fix heading"
+        items = re.findall(r"^\d+\.[ \t]+(.+(?:\n[ \t]+\S.*)*)", section[1], re.M)
+        return [" ".join(item.replace("**", "").split()) for item in items]
+
+    @pytest.mark.parametrize("path", FIX_REFS)
+    def test_fix_deploys_releases_then_installs(self, path):
+        """Releasing without a deploy republishes the old schema, and install uses only the release."""
+        steps = self._fix_steps(path)
+        # The action each step starts with, not a passing mention ("what install uses").
+        # Deploy and release may share a step ("Deploy and release the fixed version").
+        deploy = next((i for i, s in enumerate(steps) if re.match(r"deploy\b", s, re.I)), None)
+        release = next((i for i, s in enumerate(steps) if re.match(r"(?:deploy and )?release the\b", s, re.I)), None)
+        install = next((i for i, s in enumerate(steps)
+                        if re.search(r"(?:^|, )(?:then )?install (?:or update to )?the new release\b", s, re.I)), None)
+        assert deploy is not None, f"{path}: no Fix step deploys the edited schema"
+        assert release is not None, f"{path}: no Fix step releases the fix"
+        assert install is not None, f"{path}: no Fix step installs the new release"
+        assert deploy <= release < install, f"{path}: Fix must deploy, then release, then install"
+
+    @pytest.mark.parametrize("path", FIX_REFS)
+    def test_stuck_install_uninstalls_first(self, path):
+        """The App Catalog has no retry for a failed install, so the app has to be uninstalled."""
+        recovery = r"^If the app is stuck in Install Failed, uninstall(?: first)?, then install the new release\b"
+        assert any(re.match(recovery, step, re.I) for step in self._fix_steps(path)), \
+            f"{path}: Fix must say to uninstall an app stuck in Install Failed before installing again"
 
     def test_no_unverifiable_claims(self):
         content = _read_skill(self.REF)

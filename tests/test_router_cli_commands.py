@@ -68,21 +68,80 @@ def test_router_ignores_cli_nouns_in_prose(prose):
     assert not _router_pattern().search(prose)
 
 
+def _commands_from_help(output):
+    """Read command rows only from the CLI's named command groups."""
+    commands = []
+    in_group = False
+    for line in output.splitlines():
+        if re.fullmatch(r"(?:[A-Za-z][A-Za-z -]* )?Commands:?[ \t]*", line):
+            in_group = True
+        elif not line.startswith("  "):
+            in_group = False
+        elif in_group:
+            match = re.match(r"^  ([a-z0-9][a-z0-9-]*)(?:\s|$)", line)
+            if match:
+                commands.append(match[1])
+    return commands
+
+
+@pytest.mark.parametrize(("output", "expected"), [
+    ("""Commands are grouped below.
+
+Usage:
+  foundry [command]
+
+Resource Management Commands
+  apps Manage apps
+
+Configuration Commands
+  login Sign in
+
+Additional Commands:
+  help Show help
+
+Aliases:
+  f, app-dev
+
+Flags:
+  -h Show help
+""", ["apps", "login", "help"]),
+    ("""Commands for signing in are described in the docs.
+
+Usage:
+  foundry login [flags]
+
+Flags:
+  -h Show help
+""", []),
+])
+def test_commands_from_help(output, expected):
+    assert _commands_from_help(output) == expected
+
+
 def _help_commands(*args):
-    out = subprocess.run(["foundry", *args, "--help"], capture_output=True, text=True, timeout=30,
-                         check=False).stdout
-    # Commands sit under one or more "... Commands" headings, before "Flags:"
-    start = out.find("Commands")
-    block = out[start:].split("\nFlags:", 1)[0] if start >= 0 else ""
-    return [line.split()[0] for line in block.splitlines() if line.startswith("  ") and line.split()]
+    result = subprocess.run(["foundry", *args, "--help"], capture_output=True, text=True, timeout=30,
+                            check=False)
+    assert result.returncode == 0, f"`foundry {' '.join((*args, '--help'))}` failed: {result.stderr}"
+    return _commands_from_help(result.stdout)
+
+
+def _live_cli_commands():
+    """Top-level leaves and immediate subcommands; the router matches deeper paths by prefix."""
+    skip = {"completion", "help", "version"}
+    top = [cmd for cmd in _help_commands() if cmd not in skip]
+    if not top:
+        pytest.skip("couldn't read commands from `foundry --help`; its layout may have changed")
+    for cmd in top:
+        subs = _help_commands(cmd)
+        yield from ([f"foundry {cmd} {sub}" for sub in subs] if subs else [f"foundry {cmd}"])
 
 
 @pytest.mark.skipif(not shutil.which("foundry"), reason="Foundry CLI not installed")
-def test_inline_tree_matches_installed_cli():
-    skip = {"completion", "help", "version"}
-    live = {cmd: sorted(_help_commands(cmd)) for cmd in _help_commands() if cmd not in skip}
-    assert live == {cmd: sorted(subs) for cmd, subs in CLI_213.items()}, \
-        "the CLI's commands changed: update CLI_213 and CLI_COMMANDS in foundry-skill-router.sh"
+def test_router_matches_every_installed_cli_command():
+    """The router recognizes the installed CLI's command paths."""
+    pattern = _router_pattern()
+    missed = [cmd for cmd in _live_cli_commands() if not pattern.search(f"why does {cmd} fail?")]
+    assert not missed, f"foundry-skill-router.sh doesn't route these CLI commands: {missed}"
 
 
 def test_every_router_phrase_passes_the_early_exit():
