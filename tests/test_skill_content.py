@@ -1508,6 +1508,52 @@ class TestCli213Scopes:
         assert "ui-development" in entry, "restore the CLI-generated entrypoint, don't invent one"
 
 
+class TestAgentSchemaRows:
+    """The input and output schema rows describe the same file-name rule in the same terms."""
+
+    REF = "skills/ai-agents-development/references/manifest-schema.md"
+
+    def test_input_and_output_rows_say_the_same_thing(self):
+        rows = {name: line for line in _read_skill(self.REF).splitlines()
+                for name in ("input_schema", "output_schema")
+                if line.startswith(f"| {name.split('_')[0].capitalize()} schema |")}
+        assert set(rows) == {"input_schema", "output_schema"}
+        for name, line in rows.items():
+            assert f"Must be `{name}.json`" in line and "the deploy backend reads only that name" in line
+            assert "rejects any other value, or an inline schema, on every manifest load" in line, name
+            assert "CLI 2.1" not in line, f"{name}: the minimum CLI is 2.1.3, so a version caveat is stale"
+
+
+class TestActionsViewExamples:
+    """`--output-schema` and `--mock` fail when the name matches several actions, so the examples use a full name."""
+
+    SKILL = "skills/workflows-development/SKILL.md"
+
+    def test_single_result_flags_are_not_shown_with_a_broad_name(self):
+        lines = [l for l in _read_skill(self.SKILL).splitlines()
+                 if "workflows actions view" in l and ("--output-schema" in l or "--mock" in l)]
+        assert lines, "the skill stopped showing --output-schema and --mock"
+        for line in lines:
+            name = re.search(r'--name "([^"]+)"', line).group(1)
+            assert name != name.lower(), f"{name!r} looks like a search phrase, not an exact action name: {line}"
+        assert "matching exactly one action" in _read_skill(self.SKILL)
+
+
+class TestTtyErrors:
+    """`no TTY available` on a current CLI means missing flags, not an old CLI."""
+
+    REF = "skills/development-workflow/references/headless-operation.md"
+
+    def test_current_tty_error_means_missing_flags(self):
+        content = _read_skill(self.REF)
+        section = content[content.index("## TTY Errors"):content.index("## US-GOV-1")]
+        assert "no TTY available" in section and "Pass the missing values as flags" in section
+        assert "is required when --no-prompt flag is used" in section
+        assert "older than v2.0.1" in section, "the upgrade advice applies only to the old progress error"
+        old = section[section.index("could not open a new TTY"):section.index("no TTY available")]
+        assert "Upgrade" in old and "no TTY available" not in old
+
+
 # ── Workflows outside the app (live-tested on US-2) ─────────────────────────
 
 

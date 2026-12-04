@@ -93,8 +93,6 @@ The `functions-development` skill's `references/testing-patterns.md` has the oth
 
 ### Function Execution & Log Retrieval (Deployed Functions)
 
-> **Requires Foundry CLI 2.1.0+.** These commands do not exist in CLI 2.0.x.
-
 For testing against the deployed Lambda (not local Docker), use the execution commands:
 
 ```bash
@@ -233,25 +231,15 @@ Add `--no-prompt` to every command whose `--help` lists it. `apps list`, `apps l
 
 ## Common Issue Patterns
 
+Symptoms the Quick Diagnosis tree above doesn't cover:
+
 | Symptom | Likely Cause | First Action |
 |---------|--------------|--------------|
-| `foundry login` hangs | Headless environment | Use env vars or `profile create --no-prompt` |
-| Any command hangs | Missing `--no-prompt` or required flags | Add flags, run `--help` |
-| Deploy hangs indefinitely | Manifest validation issue | Check YAML syntax, deploy again |
-| `foundry ui run` fails on new app | Backend not deployed | Run `foundry apps deploy` first |
-| API calls return 403 | Insufficient OAuth scopes | Review manifest oauth section |
-| Deploy fails silently | Tenant missing required module (SKU) | Verify tenant has Falcon module for scopes |
-| Deployment `Failed`, CLI gives no reason | `apps logs` names the artifact, not the cause | `foundry apps logs --deployment-id <id> --level error`, then App manager > app > "Show errors (N)" |
 | Scope, path, or entrypoint error | Allowlist or 2.1.3 checks | [references/manifest-validation-errors.md](references/manifest-validation-errors.md) |
-| `deployment is currently in progress` from `validate` | A deploy is still running | Poll `foundry apps list-deployments` until it settles, then retry |
 | Local server won't start | Port conflicts | Free the port by stopping the process holding it (`lsof -i :<port>`); `ui run` and `functions run` have no port flag |
-| Auth works locally, fails in CI | No config file in CI | Set `FOUNDRY_API_CLIENT_ID` env vars |
-| `connection issue` in a sandboxed agent | Denied write to the CLI's token cache | Grant write to `~/.config/foundry/`; the token refresh is expected |
-| Tenant command works for user, not agent | Agent network sandbox | Request elevation, then retry once |
 | Page 404 after deploy/release | App not installed from App Catalog | Install from catalog, wait for propagation |
 | Page 404 on new cloud only | Cloud-specific IDs in manifest | Strip IDs with yq before deploying to new cloud |
 | Blank page, no CORS errors | Vite `root` changed from `src` | Restore `root: 'src'` in vite.config.js |
-| Blank page with CORS errors | `noAttr()` removed from vite.config.js | Restore the `noAttr()` plugin in vite.config.js |
 | Blank page, no errors in console | `falcon.connect()` not awaited | The platform iframe stays blank until the postMessage handshake completes — add `await falcon.connect()` before any rendering |
 | Data not appearing after writes | Schema mismatch or missing error check | Verify field names/enums match schema exactly; check `result?.errors?.length` after writes |
 | Dialog white background in dark mode | Older falcon-shoelace or a custom panel (0.4.0 dialogs follow the theme) | Set `--sl-panel-background-color: var(--ground-floor)` on the element |
@@ -273,11 +261,6 @@ A workflow referencing a function output field that isn't declared in `response_
 Claude Code reads images directly, so a screenshot is often the fastest way to diagnose a blank page, error modal, or disabled button — pasted in by the user, via Playwright MCP, or from a test's `test-results/` artifacts. Details: [references/install-and-visual-debugging.md](references/install-and-visual-debugging.md).
 
 ## Recovery Strategies
-
-### Profile Corruption
-1. Delete corrupted profile: `foundry profile delete --name <name> --no-prompt`
-2. Re-authenticate with `foundry login`
-3. Validate with test deployment
 
 ### Development Server
 1. Kill existing processes: `pkill -f "foundry ui"`
