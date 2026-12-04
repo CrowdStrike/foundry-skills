@@ -114,9 +114,9 @@ ${cs.json.decode(data['CharlotteAI...completion']).account_enabled == 'true' ? '
 - **Cannot change authentication after creation.** Double-check auth config before saving.
 - **Variables do not resolve during testing.** Replace `${var}` with actual values to test, then restore variables before saving.
 - **Response body max 10 MB** and must be a JSON object (not an array).
-- **HTTP timeout is 30 seconds.** Optimize queries with `$select` and `$top` for slow APIs.
+- **The HTTP Request action times out after 30 seconds by default.** It can be changed under **Add advanced configuration**. Optimize queries with `$select` and `$top` for slow APIs.
 - **On-premises actions require static host groups** only (dynamic host groups not supported). Limit to 20 hosts.
-- **CrowdStrike HTTP Requests**: Map API endpoint to scope using the section header in API docs (e.g., `/devices/...` needs `hosts` scope).
+- **CrowdStrike HTTP Requests**: Map API endpoint to scope using the section header in API docs (e.g., `/devices/...` uses the `hosts` header, which is **Hosts: Read** on the API client you create for the action).
 - **OAuth `.default` scope** grants all permissions configured in the app registration. Only enable the API permissions you actually need.
 - **Bearer prefix**: If docs show `Authorization: Bearer <token>`, set header name to `Authorization` and value to `Bearer your_key` (include the word "Bearer" and space).
 - **LLM output in emails**: Use a JSON schema in the Charlotte AI action to get structured output. Use `cs.json.decode()` CEL expressions to extract fields in Send Email actions.

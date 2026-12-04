@@ -7,7 +7,7 @@ When a Foundry CLI command fails with a short or unclear message, get more detai
 `--verbose` is the CLI's one global flag, and it adds detailed output to any command:
 
 ```bash
-foundry apps deploy --change-type Patch --change-log "fix" --no-prompt --verbose
+foundry apps deploy --change-type Patch --change-log "Fix the handler" --no-prompt --verbose
 foundry rtr-scripts run --script-name check_host --hostname <host> --no-prompt --verbose
 ```
 

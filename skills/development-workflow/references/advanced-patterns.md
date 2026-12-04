@@ -71,7 +71,7 @@ The CLI writes `manifest.yml`: each `create` command adds its capability, and de
 | **Clone** | CLI only: `foundry apps clone` | Downloads a deployment to start a **new** app locally; to keep working on the deployed app itself, use `sync` |
 | **Sync** | CLI: `foundry apps sync` | Pulls a deployed version's files (including the IDs the deploy assigned) into a **new subdirectory named after the app**, not the current directory |
 
-**Sharing an app with another CID.** An app works only in the CID where it's installed, and Foundry apps don't support Falcon Flight Control, so a parent CID can't install an app into its child CIDs or assign roles there. To use an app in another CID, export, import, release, and install it in each CID separately (App Developer or Falcon Administrator):
+**Sharing an app with another CID** (from the Falcon docs pages *Import an App*, *Export an App*, *App Catalog*, and *Role-Based Access Control (App Builder)*). An app works only in the CID where it's installed, and Foundry apps don't support Falcon Flight Control, so a parent CID can't install an app into its child CIDs or assign roles there. To use an app in another CID, export, import, release, and install it in each CID separately (App Developer or Falcon Administrator):
 
 1. **Export** a deployed version from the console: the app's **App details** page, the deployment's **Open menu**, then **Export deployment**. The file is `<app_name>.tar.gz`. Don't edit it before importing, because that can make it invalid.
 2. **Import** it in the target CID from **Foundry > Home > Import app** (or App manager). The file must be 15 MB or less (the console warns above 10 MB), and the target CID needs a subscription for every capability in the app. The import deploys automatically as Major version `1.0.0` with the change log "Major: App Imported". A same-name app already in the CID means renaming on import, and the source CID can't import its own export (use `foundry apps clone` there). Only one deployment version of an app can be imported.
@@ -246,11 +246,15 @@ foundry agents create --name "My Agent" --description "desc" \
   --system-prompt /tmp/system_prompt.md \
   --knowledge-bases "Runbook Docs" --expose-charlotte-chat --no-prompt
 
-# 6b. RTR scripts and saved searches, before the workflows that call them.
-#     Always pass --query-path: without it, saved-searches create opens an editor.
-#     See workflows-development's references/rtr-scripts-and-saved-searches.md.
-foundry rtr-scripts create --name "check_host" --platform Windows --description "desc" --wf-expose --no-prompt
-foundry saved-searches create --name "My Query" --query-path /tmp/query.txt --wf-expose --no-prompt
+# 6b. RTR scripts and saved searches, before the workflows that call them. Write the
+#     schema files first (workflows-development's references/rtr-scripts-and-saved-searches.md
+#     shows them). saved-searches create needs --query-path, or it opens an editor, and
+#     --repo, --params, --earliest, and --latest under --no-prompt.
+foundry rtr-scripts create --name "check_host" --platform Windows --description "Check a host" \
+  --wf-expose --wf-input-schema /tmp/rtr_in.json --wf-output-schema /tmp/rtr_out.json --no-prompt
+foundry saved-searches create --name "My Query" --query-path /tmp/query.txt --repo search-all \
+  --params "key=" --earliest 7d --latest now --output-schema-path /tmp/query_out.json \
+  --wf-expose --no-prompt
 
 # 7. Workflows — MUST load workflows-development sub-skill before writing the spec file.
 #    After agents, so a workflow can call one by its ai_agents.<name> alias.
@@ -287,12 +291,12 @@ Operational depth behind `SKILL.md` → App Creation Flow → Step 7.
 
 **Patch releases update an installed app in place**; no reinstall. Enter or rotate API integration credentials, including for an integration added in a later patch, under **App catalog > the app > ⋮ > Modify settings**, which the App catalog lists for installed apps. In one observed edge case, an app installed without any settings showed only **Uninstall app** in ⋮; if that happens, a Major release's **Accept update** also shows the credential form. Don't reinstall; dependent workflows can break.
 
-**What install, update, and uninstall do** (App catalog):
+**What install, update, and uninstall do** (App catalog; from the Falcon docs pages *App Catalog*, *Collections*, and *API Scopes*):
 
 - **Updates by release type.** Minor and Patch releases update installed instances automatically. A Major release shows **Update available**, and the user accepts it with **Accept update**, reviews the release notes, and saves.
 - **An update can interrupt running jobs**, such as in-progress workflows, so let them finish first. Foundry warns about possible breaking changes but doesn't list the app's dependents.
-- **Uninstall keeps the data.** Collections, Falcon LogScale data, and anything else the app wrote stay. The app shows **Not installed** and can be installed again. Deleting the app also leaves that data in place.
-- **An app with dependencies can't be uninstalled** until they're resolved, and not every dependency is tracked, so uninstalling can still affect workflows that use the app.
+- **Uninstall doesn't delete the data** the app wrote to collections, Falcon LogScale, or elsewhere in the console, and deleting the app doesn't either. The docs don't say whether a reinstall makes a collection's data available to the app again, so don't promise that to a user. Deleting a collection does delete its objects, and only App builder can do it, while it's unused. The app shows **Not installed** after an uninstall and can be installed again.
+- **An app with dependencies can't be uninstalled** until they're resolved, and the docs say not every dependency is tracked, so uninstalling can still affect workflows that use the app.
 - Failed installs and updates show **Installation failed** or **Update failed**, with **Retry install** or **Retry update**.
 
 > **After an update, hard-refresh before you trust what you see.** The Falcon console iframe caches the built bundle, so a correctly released change can keep showing the old UI or logic until a hard refresh (Cmd/Ctrl+Shift+R). If a visual or behavioral change doesn't appear, hard-refresh first — do NOT re-deploy to "fix" it. Content-hashed asset names help, but the console shell still caches. To confirm the fix is in the package before assuming the deploy failed, use the `--diff-only` check under **Deploy never builds a UI** above.
@@ -329,7 +333,16 @@ To deploy the same app to multiple clouds (US-1, US-2, US-3, EU-1, etc.):
 
 ## Reserved Names and Re-Provisioning
 
-A deployed artifact's name stays reserved in its `app_id`. Deleting the artifact, removing it from the manifest, or deleting it in the console doesn't free the name, and an artifact that failed to deploy keeps it too. So a failed or deleted artifact can't come back under the same name and ID. The same holds for the app's own name, which the old app keeps after you delete it. When a deploy fails this way, work down two steps:
+Some deployed artifacts keep their name in their `app_id` after you remove them, so a redeploy under the same name and ID fails. The skills document three cases. Match the error before you rename anything, because the cases have different fixes, and other artifact types haven't been checked.
 
-1. **New artifact name, no `id`.** Give the one artifact a name it has never used, delete its `id` key from `manifest.yml`, and deploy, so Foundry provisions it fresh and writes a new `id` back (commit it). Change anything that refers to it by name: a workflow YAML's `name:`, a UI `WORKFLOW_NAME` constant, an agent's `knowledge_bases`. Doing only one of the two still collides. This is the fix for a workflow's sticky `409` (see `workflows-development`) and for changing a deployed knowledge base's files (see `ai-agents-development`'s `references/knowledge-bases.md`). The old artifact stays in the tenant as an unreferenced orphan.
-2. **New app.** When the failure blocks the whole app, step 1 can't help: `Dependent artifact failed (400)` on every later deploy, a release stuck "In progress" with later releases behind it, or a collection name that "existed previously, but was deleted" in this `app_id`. Strip every `id` and `app_id` with the `yq` command in Multi-Cloud Deployment above, give the app a new `name`, and cold-deploy. Before you do, tell the user what it costs: the new app has to be installed again, its install settings entered again, and its collections start empty, while existing installs and their data stay with the old app.
+| What you see | What it means | Fix |
+|---|---|---|
+| `409 name must be unique for an app`, after removing a workflow from the manifest and adding it back | A removed workflow's server-side artifact keeps its name (see `workflows-development`) | Step 1 |
+| A knowledge base's files changed after deploy, and the deploy fails with a `409` | A deployed knowledge base's files are write-once (see `ai-agents-development`'s `references/knowledge-bases.md`) | Step 1 |
+| `Invalid Collection - resource <app_id>:<name> existed previously, but was deleted` | A collection name that was deleted stays reserved in that `app_id` (see `collections-development`) | Step 2 |
+| `Dependent artifact failed (400)` on every later deploy, or a release stuck "In progress" with later releases behind it | One failed artifact or release is blocking the app (see `ai-agents-development`'s `references/workflow-invocation.md` and `debugging-workflows`) | Step 2 |
+
+**An install failure after a successful deploy is a different problem.** If an app installs with `missing required subscription to use action '<handler>'`, a function handler's `workflow_integration` never registered. Don't rename the handler: workflows call it as `functions.<name>.<handler>`, and a new name breaks those references. Reset its `workflow_integration` `id` to `""` instead, as `debugging-workflows` describes in `references/install-and-visual-debugging.md`.
+
+1. **New artifact name, no `id`.** Give the one artifact a name it has never used, delete its `id` key from `manifest.yml`, and deploy, so Foundry provisions it fresh and writes a new `id` back (commit it). Change anything that refers to it by name: a workflow YAML's `name:`, a UI `WORKFLOW_NAME` constant, an agent's `knowledge_bases`. Doing only one of the two still collides. The old artifact stays in the tenant as an unreferenced orphan.
+2. **New app.** When the failure blocks the whole app, step 1 can't help. Strip every `id` and `app_id` with the `yq` command in Multi-Cloud Deployment above, give the app a new `name`, and cold-deploy. Before you do, tell the user what it costs: the new app has to be installed again, its install settings entered again, and its collections start empty, while existing installs and their data stay with the old app. An app's own name is also kept by the old app after you delete it, so a deleted app's name can need a new one as well.

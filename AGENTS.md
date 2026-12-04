@@ -140,7 +140,7 @@ foundry profile activate --name <name> --no-prompt  # Switch between environment
 foundry apps create --name "X" --no-prompt --no-git  # Create new app
 foundry apps run --no-prompt               # Start full app locally in dev mode
 foundry apps validate --no-prompt           # Dry-run validation (no deploy)
-foundry apps deploy --change-type Patch --change-log "msg" --no-prompt  # Deploy to cloud
+foundry apps deploy --change-type Patch --change-log "Describe the change" --no-prompt  # Deploy to cloud
 foundry apps release --change-type Patch --deployment-id <id> --notes "Release notes" --no-prompt  # Release to app catalog (notes: 10-1000 chars)
 foundry ui run --no-prompt                 # Local UI development server
 
@@ -160,7 +160,7 @@ foundry agents delete --name "X" --no-prompt                                # De
 foundry knowledge-bases delete --name "X" --no-prompt                       # Delete knowledge base
 ```
 
-> **AI agents and knowledge bases:** subcommands are `create` and `delete` only — there is no `list` or `edit`. Build knowledge bases *before* the agents that reference them; `agents create` validates the references and fails otherwise. Agent exposure is set at create time with `--expose-charlotte-chat`, `--expose-agent-as-tool` (requires `--input-schema`), and `--expose-workflow-system-action`; only `model` and `tools` lack CLI flags. Hand-edit `manifest.yml` only under `development-workflow`'s hand-edit rule: the CLI owns `id`, `app_id`, `path`, `entrypoint`, and request/response schemas, and you change another field only when no CLI command sets it or the CLI rejects a valid value. The rule allows edits to set `model` and `tools`, to append a handler or its `workflow_integration`, to add allowlisted `auth.scopes` names on a CLI older than 2.1.3, to remove declined or invalid scopes from `auth.scopes`, to rename a deployed knowledge base, or to add or remove RBAC permission keys in an artifact's `permissions:` list. See `ai-agents-development` and `security-patterns`.
+> **AI agents and knowledge bases:** subcommands are `create` and `delete` only — there is no `list` or `edit`. Build knowledge bases *before* the agents that reference them; `agents create` validates the references and fails otherwise. Agent exposure is set at create time with `--expose-charlotte-chat`, `--expose-agent-as-tool` (requires `--input-schema`), and `--expose-workflow-system-action`, and nothing changes it afterward but a manifest edit. Only `model` and `tools` lack CLI flags. `development-workflow` has the one list of manifest hand-edits and the rule behind it. See also `ai-agents-development` and `security-patterns`.
 
 ## Quality and Thoroughness
 

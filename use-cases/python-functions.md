@@ -16,15 +16,16 @@ User wants to create a Python function that processes data, calls Falcon APIs vi
    ```bash
    foundry functions create --name my-func --description "Does X" \
      --language python --handler-name my-handler --handler-path /my-path \
-     --handler-method POST --wf-expose wf-app-only-action --no-prompt
+     --handler-method POST --wf-expose --no-prompt
    ```
+   `--wf-expose` makes the handler a workflow action, available to the app's own workflows by default. Add `--wf-app-only-action=false` to offer it in customers' Falcon Fusion SOAR workflows as well.
 2. **Add FalconPy** to `requirements.txt` (leave version unpinned):
    ```
    crowdstrike-falconpy
    ```
 3. **Add auth scopes** for any Falcon APIs the function calls:
    ```bash
-   foundry auth scopes add --scopes "hosts:read" --no-prompt   # the scopes your Falcon API calls need
+   foundry auth scopes add --scopes "devices:read" --no-prompt   # Hosts needs devices:read; see functions-falcon-api for the scope each class needs
    ```
 4. **Implement the handler** in `functions/<name>/main.py` following the FDK pattern.
 5. **Test locally** before deploying:
