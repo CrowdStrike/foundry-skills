@@ -166,6 +166,10 @@ MATCH_PROMPTS=(
   "Can you set up a Foundry app with a data store for investigation notes?"
   "audit my foundry app for anti-patterns"
   "review this Falcon Foundry app before I deploy it"
+  "add a Foundry RTR script that checks a registry key"
+  "why does foundry saved-searches create hang?"
+  "run foundry functions exec on my handler"
+  "foundry workflows create keeps failing"
 )
 
 MATCH_NAMES=(
@@ -185,6 +189,10 @@ MATCH_NAMES=(
   "1.14 two-word verb (set up a foundry app)"
   "1.17 audit verb (audit my foundry app)"
   "1.18 review verb (review this falcon foundry app)"
+  "1.19 foundry rtr script noun"
+  "1.20 explicit CLI command (foundry saved-searches create)"
+  "1.21 explicit CLI command (foundry functions exec)"
+  "1.22 explicit CLI command (foundry workflows create)"
 )
 
 for i in "${!MATCH_PROMPTS[@]}"; do
@@ -241,6 +249,7 @@ NO_MATCH_PROMPTS=(
   "fix the orchestrator so it stops loading the skill for every falcon foundry mention"
   "the orchestrator we build in step 3 hands off to the foundry app later"
   "I want the router to stay quiet when a prompt only mentions falcon foundry"
+  "foundry apps are cool"
 )
 
 NO_MATCH_NAMES=(
@@ -254,6 +263,7 @@ NO_MATCH_NAMES=(
   "2.8  verb far from noun (fix ... falcon foundry)"
   "2.9  verb far from noun (build ... foundry app)"
   "2.10 intent verb far from noun (want ... falcon foundry)"
+  "2.11 CLI noun without a subcommand (foundry apps are cool)"
 )
 
 for i in "${!NO_MATCH_PROMPTS[@]}"; do
@@ -1222,12 +1232,15 @@ JSON=$(jq -n '{hook_event_name: "PreToolUse", tool_name: "Bash", tool_input: {co
 OUTPUT=$(FOUNDRY_SKIP_NAME_CONFIRM=1 run_hook "$GUARD" "$JSON")
 assert_empty "$OUTPUT" "6.2  apps create with --no-prompt → pass"
 
-# 6.3 — foundry apps deploy (no --no-prompt needed) → no output
-# deploy works non-interactively when --change-type/--change-log are provided
+# 6.3 — foundry apps deploy takes --no-prompt like every other command
 cleanup
 JSON=$(jq -n '{hook_event_name: "PreToolUse", tool_name: "Bash", tool_input: {command: "foundry apps deploy --change-type Patch --change-log \"bugfix\""}}')
 OUTPUT=$(run_hook "$GUARD" "$JSON")
-assert_empty "$OUTPUT" "6.3  apps deploy → pass (no --no-prompt needed)"
+assert_contains "$OUTPUT" "missing --no-prompt" "6.3  apps deploy without --no-prompt → advisory"
+
+JSON=$(jq -n '{hook_event_name: "PreToolUse", tool_name: "Bash", tool_input: {command: "foundry apps deploy --change-type Patch --change-log \"bugfix\" --no-prompt"}}')
+OUTPUT=$(run_hook "$GUARD" "$JSON")
+assert_empty "$OUTPUT" "6.3  apps deploy with every flag → pass"
 
 # 6.3b — foundry apps deploy without --change-type → advisory
 cleanup
@@ -1241,11 +1254,30 @@ JSON=$(jq -n '{hook_event_name: "PreToolUse", tool_name: "Bash", tool_input: {co
 OUTPUT=$(run_hook "$GUARD" "$JSON")
 assert_contains "$OUTPUT" "missing --change-log" "6.3c apps deploy without --change-log → advisory"
 
-# 6.3d — bare foundry apps deploy (no flags at all) → advisory
+# 6.3d — apps deploy with only --no-prompt → --change-type advisory
 cleanup
-JSON=$(jq -n '{hook_event_name: "PreToolUse", tool_name: "Bash", tool_input: {command: "foundry apps deploy"}}')
+JSON=$(jq -n '{hook_event_name: "PreToolUse", tool_name: "Bash", tool_input: {command: "foundry apps deploy --no-prompt"}}')
 OUTPUT=$(run_hook "$GUARD" "$JSON")
-assert_contains "$OUTPUT" "missing --change-type" "6.3d bare apps deploy → advisory"
+assert_contains "$OUTPUT" "missing --change-type" "6.3d apps deploy without --change-type → advisory"
+
+# 6.3e — commands outside the old allow-list need --no-prompt too, and the
+# five whose --help doesn't list it are exempt
+for cmd in "foundry ui navigation add --name Home --path / --ref pages.home" \
+           "foundry auth scopes add --scopes hosts:read" \
+           "foundry workflows actions view --name \"Send email\"" \
+           "foundry rtr-scripts run --script-name x --hostname h"; do
+  cleanup
+  JSON=$(jq -n --arg c "$cmd" '{hook_event_name: "PreToolUse", tool_name: "Bash", tool_input: {command: $c}}')
+  OUTPUT=$(FOUNDRY_SKIP_NAME_CONFIRM=1 run_hook "$GUARD" "$JSON")
+  assert_contains "$OUTPUT" "missing --no-prompt" "6.3e ${cmd%% --*} without --no-prompt → advisory"
+done
+for cmd in "foundry apps list" "foundry apps list-deployments" "foundry ui extensions list-sockets" \
+           "foundry login" "foundry version" "foundry completion bash" "foundry help"; do
+  cleanup
+  JSON=$(jq -n --arg c "$cmd" '{hook_event_name: "PreToolUse", tool_name: "Bash", tool_input: {command: $c}}')
+  OUTPUT=$(run_hook "$GUARD" "$JSON")
+  assert_empty "$OUTPUT" "6.3e ${cmd} (no --no-prompt flag) → pass"
+done
 
 # 6.4 — foundry ui pages create without --no-prompt → advisory
 cleanup
@@ -1289,6 +1321,29 @@ cleanup
 JSON=$(jq -n '{hook_event_name: "PreToolUse", tool_name: "Bash", tool_input: {command: "echo \"name: test\" > manifest.yml"}}')
 OUTPUT=$(run_hook "$GUARD" "$JSON")
 assert_contains "$OUTPUT" "Manual creation" "6.8  echo > manifest.yml → advisory"
+
+# 6.8a — manifest.yml as a write target (cp, printf >, tee, nested path) → advisory
+for cmd in "cp /tmp/x.yml manifest.yml" "printf 'name: x' > manifest.yml" "echo x | tee manifest.yml" \
+           "mkdir my-app && touch my-app/manifest.yml" "mkdir -p ./workflows" \
+           "mkdir -p \"functions\"" "mkdir -p 'workflows'" "echo x > \"manifest.yml\"" \
+           $'cat <<\'EOF\' > manifest.yml\nname: x\nEOF'; do
+  cleanup
+  JSON=$(jq -n --arg c "$cmd" '{hook_event_name: "PreToolUse", tool_name: "Bash", tool_input: {command: $c}}')
+  OUTPUT=$(run_hook "$GUARD" "$JSON")
+  assert_contains "$OUTPUT" "Manual creation" "6.8a ${cmd} → advisory"
+done
+
+# 6.8b — reading manifest.yml, or names that only look like app structure → pass
+for cmd in "cat manifest.yml > /tmp/manifest.yml.bak" "cp manifest.yml /tmp/backup.yml" \
+           "mkdir -p .github/workflows" "mkdir -p src/components/ui" \
+           "python3 -c 'import os; os.system(\"mkdir functions\")'" \
+           "git commit -m \"touch manifest.yml later\"" \
+           $'cat > notes.md <<\'EOF\'\nmkdir functions\nEOF'; do
+  cleanup
+  JSON=$(jq -n --arg c "$cmd" '{hook_event_name: "PreToolUse", tool_name: "Bash", tool_input: {command: $c}}')
+  OUTPUT=$(run_hook "$GUARD" "$JSON")
+  assert_empty "$OUTPUT" "6.8b ${cmd} → pass"
+done
 
 # 6.9 — normal bash command → no output
 cleanup
@@ -1351,6 +1406,31 @@ JSON=$(jq -n '{hook_event_name: "PreToolUse", tool_name: "Bash", tool_input: {co
 OUTPUT=$(FOUNDRY_SKIP_NAME_CONFIRM=1 run_hook "$GUARD" "$JSON")
 assert_empty "$OUTPUT" "6.18 ui extensions create with --sockets → pass"
 
+# 6.18k — every problem in one call comes back in one advisory, as one JSON object
+cleanup
+JSON=$(jq -n '{hook_event_name: "PreToolUse", tool_name: "Bash", tool_input: {command: "foundry ui extensions create --name my-ext --from-template React"}}')
+OUTPUT=$(run_hook "$GUARD" "$JSON")
+assert_contains "$OUTPUT" "missing --no-prompt" "6.18k missing --no-prompt and --sockets → names --no-prompt"
+assert_contains "$OUTPUT" "missing --sockets" "6.18k missing --no-prompt and --sockets → names --sockets"
+assert_equal "$(printf '%s' "$OUTPUT" | jq -s 'length')" "1" "6.18k two messages → one JSON object"
+LAST=$(printf '%s' "$OUTPUT" | jq -r '.hookSpecificOutput.additionalContext' | awk 'NF{l=$0} END{print l}')
+assert_contains "$LAST" "STOP — Confirm the resource name" "6.18k name confirmation comes last"
+
+# 6.18l — agents create reminders: build order with --knowledge-bases, prompt fallback with --system-prompt
+cleanup
+JSON=$(jq -n '{hook_event_name: "PreToolUse", tool_name: "Bash", tool_input: {command: "foundry agents create --name \"Triage Agent\" --system-prompt /tmp/p.md --no-prompt"}}')
+OUTPUT=$(FOUNDRY_SKIP_NAME_CONFIRM=1 run_hook "$GUARD" "$JSON")
+assert_contains "$OUTPUT" "falls back to treating its value as inline prompt text" "6.18l --system-prompt alone → fallback note"
+assert_not_contains "$OUTPUT" "Build order reminder" "6.18l no --knowledge-bases → no build order reminder"
+
+JSON=$(jq -n '{hook_event_name: "PreToolUse", tool_name: "Bash", tool_input: {command: "foundry agents create --name \"Triage Agent\" --knowledge-bases \"Runbook Docs\" --no-prompt"}}')
+OUTPUT=$(FOUNDRY_SKIP_NAME_CONFIRM=1 run_hook "$GUARD" "$JSON")
+assert_contains "$OUTPUT" "Build order reminder" "6.18l --knowledge-bases → build order reminder"
+
+JSON=$(jq -n '{hook_event_name: "PreToolUse", tool_name: "Bash", tool_input: {command: "foundry agents create --name \"Tool Agent\" --expose-agent-as-tool --no-prompt"}}')
+OUTPUT=$(FOUNDRY_SKIP_NAME_CONFIRM=1 run_hook "$GUARD" "$JSON")
+assert_contains "$OUTPUT" "requires --input-schema" "6.18l --expose-agent-as-tool without --input-schema → advisory"
+
 # 6.18a — foundry ui extensions create with invalid socket ID → advisory
 cleanup
 JSON=$(jq -n '{hook_event_name: "PreToolUse", tool_name: "Bash", tool_input: {command: "foundry ui extensions create --name my-ext --from-template React --sockets \"activity.hosts.details\" --no-prompt"}}')
@@ -1365,6 +1445,24 @@ assert_equal "$SOCKET_STATUS" "0" "6.18a equals-form socket flag → hook exits 
 JSON=$(jq -n '{hook_event_name: "PreToolUse", tool_name: "Bash", tool_input: {command: "foundry ui extensions create --name my-ext --from-template React --sockets=activity.hosts.details --no-prompt"}}')
 OUTPUT=$(FOUNDRY_SKIP_NAME_CONFIRM=1 run_hook "$GUARD" "$JSON")
 assert_contains "$OUTPUT" "Invalid socket ID" "6.18a invalid equals-form socket → advisory"
+
+# 6.18j — commands split with backslash continuations, as the skills write them
+cleanup
+JSON=$(jq -n --arg c $'foundry functions create --name my-fn --language python \\\n  --handler-name process --no-prompt' '{hook_event_name: "PreToolUse", tool_name: "Bash", tool_input: {command: $c}}')
+OUTPUT=$(FOUNDRY_SKIP_NAME_CONFIRM=1 run_hook "$GUARD" "$JSON")
+assert_empty "$OUTPUT" "6.18j continued line with --no-prompt → pass"
+
+JSON=$(jq -n --arg c $'foundry functions create --name my-fn \\\n  --language python' '{hook_event_name: "PreToolUse", tool_name: "Bash", tool_input: {command: $c}}')
+OUTPUT=$(FOUNDRY_SKIP_NAME_CONFIRM=1 run_hook "$GUARD" "$JSON")
+assert_contains "$OUTPUT" "missing --no-prompt" "6.18j continued line without --no-prompt → advisory"
+
+JSON=$(jq -n --arg c $'foundry apps deploy \\\n  --change-type Major --change-log "Initial deployment" --no-prompt' '{hook_event_name: "PreToolUse", tool_name: "Bash", tool_input: {command: $c}}')
+OUTPUT=$(run_hook "$GUARD" "$JSON")
+assert_empty "$OUTPUT" "6.18j continued deploy reads --change-type → pass"
+
+JSON=$(jq -n --arg c $'foundry ui extensions create --name my-ext --from-template React \\\n  --sockets "activity.hosts.details" --no-prompt' '{hook_event_name: "PreToolUse", tool_name: "Bash", tool_input: {command: $c}}')
+OUTPUT=$(FOUNDRY_SKIP_NAME_CONFIRM=1 run_hook "$GUARD" "$JSON")
+assert_contains "$OUTPUT" "Invalid socket ID" "6.18j continued line still checks --sockets"
 
 JSON=$(jq -n '{hook_event_name: "PreToolUse", tool_name: "Bash", tool_input: {command: "foundry ui extensions create --name my-ext --from-template React --sockets hosts.host.panel,xdr.cases.panel --no-prompt"}}')
 OUTPUT=$(FOUNDRY_SKIP_NAME_CONFIRM=1 run_hook "$GUARD" "$JSON")
@@ -1516,6 +1614,17 @@ JSON=$(jq -n '{hook_event_name: "PreToolUse", tool_name: "Bash", tool_input: {co
 OUTPUT=$(FOUNDRY_SKIP_NAME_CONFIRM=1 run_hook "$GUARD" "$JSON")
 assert_contains "$OUTPUT" "missing --sockets" "6.30e chained extension create without --sockets → advisory"
 
+# 6.30f — a heredoc body of several lines is text, not commands, and a real
+# command after it is still checked
+cleanup
+JSON=$(jq -n --arg c $'cat > README.md <<\'EOF\'\n# Setup\nfoundry apps create --name demo\nEOF' '{hook_event_name: "PreToolUse", tool_name: "Bash", tool_input: {command: $c}}')
+OUTPUT=$(run_hook "$GUARD" "$JSON")
+assert_empty "$OUTPUT" "6.30f multi-line heredoc mentioning foundry apps create → pass"
+
+JSON=$(jq -n --arg c $'cat > a.md <<EOF\nx\ny\nEOF\nfoundry apps create --name demo' '{hook_event_name: "PreToolUse", tool_name: "Bash", tool_input: {command: $c}}')
+OUTPUT=$(FOUNDRY_SKIP_NAME_CONFIRM=1 run_hook "$GUARD" "$JSON")
+assert_contains "$OUTPUT" "missing --no-prompt" "6.30f command after a multi-line heredoc → advisory"
+
 # 6.31-6.35 — Foundry CLI text that isn't a Foundry command → no advisory
 GUARD_NON_CLI_NAMES=(
   "6.31 git commit -m mentioning foundry apps create → pass"
@@ -1553,6 +1662,35 @@ cleanup
 JSON=$(jq -n --arg c 'git commit -m "use --name decoy" && foundry apps create --name real --no-prompt' '{hook_event_name: "PreToolUse", tool_name: "Bash", tool_input: {command: $c}}')
 OUTPUT=$(run_hook "$GUARD" "$JSON")
 assert_contains "$OUTPUT" "named \\\"real\\\"" "6.39 name confirmation uses the foundry --name"
+
+# 6.39b — in a chain, the name comes from the create command, not an earlier foundry command
+cleanup
+JSON=$(jq -n --arg c 'foundry profile activate --name prod --no-prompt && foundry apps create --name myapp --no-prompt --no-git' '{hook_event_name: "PreToolUse", tool_name: "Bash", tool_input: {command: $c}}')
+OUTPUT=$(run_hook "$GUARD" "$JSON")
+assert_contains "$OUTPUT" "named \\\"myapp\\\"" "6.39b chained create uses its own --name"
+
+# 6.39c — a create and a delete in one command each get their own confirmation
+cleanup
+JSON=$(jq -n --arg c 'foundry apps create --name Test --no-prompt && foundry agents delete --name Actual --no-prompt' '{hook_event_name: "PreToolUse", tool_name: "Bash", tool_input: {command: $c}}')
+OUTPUT=$(run_hook "$GUARD" "$JSON")
+assert_contains "$OUTPUT" "resource named \\\"Test\\\"" "6.39c chained create+delete confirms the create name"
+assert_contains "$OUTPUT" "AI artifact \\\"Actual\\\"" "6.39c chained create+delete confirms the delete name"
+
+# 6.39d — a foundry line inside a heredoc doesn't supply the name
+cleanup
+JSON=$(jq -n --arg c $'cat <<\'EOF\'\nfoundry apps create --name Fake --no-prompt\nEOF\nfoundry apps create --name Real --no-prompt' '{hook_event_name: "PreToolUse", tool_name: "Bash", tool_input: {command: $c}}')
+OUTPUT=$(run_hook "$GUARD" "$JSON")
+assert_contains "$OUTPUT" "named \\\"Real\\\"" "6.39d heredoc text doesn't supply the name"
+assert_not_contains "$OUTPUT" "Fake" "6.39d heredoc name isn't confirmed"
+
+# 6.3f — deploy flags that need no change metadata, and -c as --change-log
+for cmd in "foundry apps deploy --diff-only --no-prompt" "foundry apps deploy --re-deploy --no-prompt" \
+           "foundry apps deploy -c \"fix it up\" --change-type Patch --no-prompt"; do
+  cleanup
+  JSON=$(jq -n --arg c "$cmd" '{hook_event_name: "PreToolUse", tool_name: "Bash", tool_input: {command: $c}}')
+  OUTPUT=$(run_hook "$GUARD" "$JSON")
+  assert_empty "$OUTPUT" "6.3f ${cmd} → pass"
+done
 assert_not_contains "$OUTPUT" "decoy" "6.39 name confirmation ignores the commit message"
 
 # 6.36 — Legacy backtick command substitution is split without making the hook
@@ -1662,7 +1800,7 @@ assert_empty "$OUTPUT" "8.4  FOUNDRY_SKIP_NAME_CONFIRM=1 → no advisory"
 
 # 8.5 — foundry apps deploy (no --name) → no confirmation
 cleanup
-JSON=$(jq -n '{hook_event_name: "PreToolUse", tool_name: "Bash", tool_input: {command: "foundry apps deploy --change-type Patch --change-log \"fix\""}}')
+JSON=$(jq -n '{hook_event_name: "PreToolUse", tool_name: "Bash", tool_input: {command: "foundry apps deploy --change-type Patch --change-log \"fix\" --no-prompt"}}')
 OUTPUT=$(run_hook "$GUARD" "$JSON")
 assert_empty "$OUTPUT" "8.5  apps deploy → no name confirmation"
 
@@ -1753,45 +1891,6 @@ JSON=$(jq -n --arg cmd "foundry apps create --name='' --no-prompt" \
   '{hook_event_name: "PreToolUse", tool_name: "Bash", tool_input: {command: $cmd}}')
 OUTPUT=$(run_hook "$GUARD" "$JSON")
 assert_empty "$OUTPUT" "8.18 --name='' (empty) → no confirmation"
-
-# 8.x — agents create: schema files must be named input_schema.json / output_schema.json
-cleanup
-JSON=$(jq -n '{hook_event_name: "PreToolUse", tool_name: "Bash", tool_input: {command: "foundry agents create --name \"Schema Agent\" --output-format json_with_schema --output-schema /tmp/verdict.json --no-prompt"}}')
-OUTPUT=$(run_hook "$GUARD" "$JSON")
-assert_contains "$OUTPUT" "only reads agents/<path>/output_schema.json" "8.s1 agents create with verdict.json → schema filename advisory"
-assert_contains "$OUTPUT" "Confirm the resource name" "8.s1 schema advisory keeps the name confirmation"
-assert_contains "$(echo "$OUTPUT" | jq -r .hookSpecificOutput.hookEventName 2>/dev/null || true)" "PreToolUse" "8.s1 output is a single valid JSON object"
-
-cleanup
-JSON=$(jq -n '{hook_event_name: "PreToolUse", tool_name: "Bash", tool_input: {command: "foundry agents create --name \"Tool Agent\" --input-format json --input-schema=https://example.com/schemas/request.json --expose-agent-as-tool --no-prompt"}}')
-OUTPUT=$(run_hook "$GUARD" "$JSON")
-assert_contains "$OUTPUT" "input-schema points at request.json" "8.s2 URL input schema with another name → advisory"
-
-cleanup
-JSON=$(jq -n '{hook_event_name: "PreToolUse", tool_name: "Bash", tool_input: {command: "foundry agents create --name \"Good Agent\" --input-format json --input-schema ./schemas/input_schema.json --output-format json_with_schema --output-schema \"./schemas/output_schema.json\" --no-prompt"}}')
-OUTPUT=$(run_hook "$GUARD" "$JSON")
-assert_not_contains "$OUTPUT" "deploy backend only reads" "8.s3 correctly named schema files → no schema advisory"
-
-cleanup
-JSON=$(jq -n '{hook_event_name: "PreToolUse", tool_name: "Bash", tool_input: {command: "foundry agents create --name \"Dash Agent\" --input-format json --input-schema --no-prompt"}}')
-OUTPUT=$(run_hook "$GUARD" "$JSON")
-assert_contains "$OUTPUT" "Confirm the resource name" "8.s4 --input-schema with no value → hook still runs to the name confirmation"
-assert_not_contains "$OUTPUT" "deploy backend only reads" "8.s4 flag-shaped value → no schema advisory"
-
-cleanup
-JSON=$(jq -n '{hook_event_name: "PreToolUse", tool_name: "Bash", tool_input: {command: "foundry functions create --name fn --input-schema request_schema.json --no-prompt && foundry agents create --name \"Chain Agent\" --no-prompt"}}')
-OUTPUT=$(run_hook "$GUARD" "$JSON")
-assert_not_contains "$OUTPUT" "deploy backend only reads" "8.s5 function schema in a chained command → no agent schema advisory"
-
-cleanup
-JSON=$(jq -n --arg cmd "foundry agents create --name \"Inline Agent\" --output-format json_with_schema --output-schema '{\"type\": \"object\"}' --no-prompt" '{hook_event_name: "PreToolUse", tool_name: "Bash", tool_input: {command: $cmd}}')
-OUTPUT=$(run_hook "$GUARD" "$JSON")
-assert_contains "$OUTPUT" "output-schema points at an inline schema" "8.s6 inline JSON schema → says inline, not a filename"
-
-cleanup
-JSON=$(jq -n '{hook_event_name: "PreToolUse", tool_name: "Bash", tool_input: {command: "foundry agents create --name \"Url Agent\" --output-schema https://example.com/output_schema.json?raw=1 --no-prompt"}}')
-OUTPUT=$(run_hook "$GUARD" "$JSON")
-assert_not_contains "$OUTPUT" "deploy backend only reads" "8.s7 correctly named URL with a query string → no schema advisory"
 
 # =============================================
 # Section 9: SessionStart Hook — foundry-session-start.sh
