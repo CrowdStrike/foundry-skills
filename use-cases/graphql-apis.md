@@ -55,9 +55,9 @@ if __name__ == "__main__":
 
 **Auth scopes needed:** `identity-graphql:write` for any GraphQL call (it has no read form), plus the data scopes the query reads, such as `identity-entities:read`. foundry-sample-idp-notifications declares both.
 
-### Third-Party GraphQL APIs (HTTP POST)
+### Third-Party GraphQL APIs
 
-For external GraphQL endpoints, use environment variables for credentials and standard HTTP POST:
+Prefer an API integration when the vendor publishes an OpenAPI spec for the endpoint. The platform then manages the credentials, and the `api-integrations` skill covers the setup. GraphQL APIs often have no such spec, and for those a function can POST to the endpoint directly, with the credential in an environment variable. Treat that as the fallback, and read the security warning below first:
 
 ```python
 import os
@@ -92,7 +92,7 @@ if __name__ == "__main__":
     func.run()
 ```
 
-**Security warning:** Environment variables are visible to anyone with App Developer privileges who exports the app. For production use, prefer API integrations (platform-managed credentials) over raw env vars. See the credential management decision table in the functions skill.
+**Security warning:** Environment variables are visible to anyone with App Developer privileges who exports the app, so use this pattern for local testing or a low-risk credential. For production, use an API integration (platform-managed credentials) when the endpoint can have one. See the credential management decision table in the `functions-development` skill.
 
 ### Key Differences from REST
 

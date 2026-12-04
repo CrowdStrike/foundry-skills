@@ -248,11 +248,16 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
 
+      # Scans the git history for credentials. Matching the names "client_secret"
+      # or "api_key" with grep would also match this workflow file.
       - name: Secret Detection
         run: |
-          grep -r "client_secret" . && exit 1 || true
-          grep -r "api_key" . && exit 1 || true
+          docker run --rm -v "$PWD":/workspace -w /workspace \
+            trufflesecurity/trufflehog:latest \
+            git file:///workspace/ --branch HEAD --results=verified,unknown --fail
 
       - name: Manifest Audit
         run: |
@@ -263,7 +268,10 @@ jobs:
         run: |
           pip install pip-audit
           status=0
-          for req in functions/*/requirements.txt; do pip-audit -r "$req" || status=1; done
+          for req in functions/*/requirements.txt; do
+            [ -f "$req" ] || continue   # an app with no Python functions has none
+            pip-audit -r "$req" || status=1
+          done
           exit $status
 ```
 

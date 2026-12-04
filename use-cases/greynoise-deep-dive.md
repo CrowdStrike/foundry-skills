@@ -138,7 +138,7 @@ curl --request POST --url http://localhost:<port>/ \
 
 - **Keep large lookup files incremental.** Rebuilding and re-uploading a large file on every run is slow and memory-heavy. Write rows in bounded batches and use `update_lookup_file_entries()` to merge new or changed rows instead of replacing the file. It's a `/ngsiem-content/` call, so it needs `ngsiem-lookup-files:write` as well as `humio-auth-proxy:write` (foundry-sample-anomali-threatstream declares both).
 - **Memory is capped at 1024 MB**. Process API responses in batches (e.g., 10K records), write to CSV immediately, then delete the batch and run `gc.collect()`.
-- **Max execution time is 900 seconds**. Budget time across API fetch, CSV write, and upload. Log progress to track where time is spent.
+- **A function runs 30 seconds by default and 900 seconds at most.** Raise it with `--max-exec-duration-seconds` when you create the function, and budget time across API fetch, CSV write, and upload. Log progress to track where time is spent.
 - **`humio-auth-proxy:write` scope is required** for `NGSIEM.upload_file()`. Missing this scope causes silent upload failures (function reports success, but no lookup file appears).
 - **403 during local Docker testing is expected**: the container can't authenticate to upload. Verify CSV generation locally, test upload after deploy.
 - **Workflow inputs must match function request schema**: Define function parameters (`api_key`, `query`, `repository`, `max_indicator_count`) in the manifest request schema and wire them as workflow inputs.
