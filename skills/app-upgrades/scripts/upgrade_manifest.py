@@ -135,6 +135,18 @@ def _section_items(manifest, section):
     return {}
 
 
+def _record_access_change(plan, path, before, after):
+    if not (isinstance(before, dict) and isinstance(after, dict)):
+        return
+    old_permissions = set(before.get("permissions") or [])
+    new_permissions = set(after.get("permissions") or [])
+    if old_permissions != new_permissions:
+        plan["access_changes"][path] = {
+            "removed": sorted(old_permissions - new_permissions),
+            "added": sorted(new_permissions - old_permissions),
+        }
+
+
 def build_plan(deployed, template):
     """Compare artifacts by section: what the upgrade keeps, adds, and removes."""
     plan = {"kept": {}, "added": {}, "removed": {}, "access_changes": {},
@@ -150,13 +162,15 @@ def build_plan(deployed, template):
         for name in old & new:
             before, after = old_items.get(name), new_items.get(name)
             if isinstance(before, dict) and isinstance(after, dict):
-                old_permissions = set(before.get("permissions") or [])
-                new_permissions = set(after.get("permissions") or [])
-                if old_permissions != new_permissions:
-                    plan["access_changes"][f"{section}.{name}"] = {
-                        "removed": sorted(old_permissions - new_permissions),
-                        "added": sorted(new_permissions - old_permissions),
-                    }
+                _record_access_change(plan, f"{section}.{name}", before, after)
+                if section == "functions":
+                    # The gateway enforces functions[].handlers[].permissions, so a
+                    # template can change who may run a handler without touching the function.
+                    old_handlers = _section_items(before, "handlers")
+                    new_handlers = _section_items(after, "handlers")
+                    for handler in old_handlers.keys() & new_handlers.keys():
+                        _record_access_change(plan, f"{section}.{name}.handlers.{handler}",
+                                              old_handlers[handler], new_handlers[handler])
     plan["data_loss"] = plan["removed"].get("collections", [])
     plan["needs_confirmation"] = bool(plan["removed"] or plan["access_changes"])
     return plan

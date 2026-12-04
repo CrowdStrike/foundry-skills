@@ -251,6 +251,53 @@ def test_granting_new_permission_to_existing_role_requires_confirmation():
     assert "app:write" in format_plan(plan)
 
 
+def test_removing_a_handler_gate_requires_confirmation():
+    deployed = deployed_manifest()
+    deployed["functions"][0]["handlers"][0]["permissions"] = ["app:write"]
+    template = copy.deepcopy(deployed)
+    template["functions"][0]["handlers"][0]["permissions"] = []
+    plan = build_plan(deployed, template)
+    assert plan["access_changes"] == {
+        "functions.greet.handlers.hello": {"removed": ["app:write"], "added": []},
+    }
+    assert plan["needs_confirmation"] is True
+    assert "WARNING: access change in functions.greet.handlers.hello: removed app:write" in format_plan(plan)
+
+
+def test_adding_a_gate_to_an_existing_handler_requires_confirmation():
+    deployed = deployed_manifest()
+    template = copy.deepcopy(deployed)
+    template["functions"][0]["handlers"][0]["permissions"] = ["app:write"]
+    plan = build_plan(deployed, template)
+    assert plan["access_changes"] == {
+        "functions.greet.handlers.hello": {"removed": [], "added": ["app:write"]},
+    }
+    assert plan["needs_confirmation"] is True
+
+
+def test_gated_new_handler_is_not_an_access_change():
+    """A handler the deployed app never had grants no one access it had before."""
+    deployed = deployed_manifest()
+    template = copy.deepcopy(deployed)
+    template["functions"][0]["handlers"].append({"name": "bye", "permissions": ["app:write"]})
+    plan = build_plan(deployed, template)
+    assert plan["access_changes"] == {}
+    assert plan["needs_confirmation"] is False
+
+
+def test_handler_gates_are_matched_by_name_not_position():
+    deployed = deployed_manifest()
+    deployed["functions"][0]["handlers"] = [
+        {"name": "read", "permissions": []},
+        {"name": "write", "permissions": ["app:write"]},
+    ]
+    template = copy.deepcopy(deployed)
+    template["functions"][0]["handlers"].reverse()
+    plan = build_plan(deployed, template)
+    assert plan["access_changes"] == {}
+    assert plan["needs_confirmation"] is False
+
+
 def test_format_plan_mentions_data_loss_and_renames():
     template = template_manifest()
     template["collections"] = []
