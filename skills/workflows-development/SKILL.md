@@ -89,11 +89,11 @@ workflows:
 
 Trigger type and schedule are defined inside the workflow YAML file (via `trigger:` block), not in the manifest. The manifest only declares the workflow name, path, and optional permissions.
 
-> RTR scripts aren't supported in certified apps (CrowdStrike Store), only in custom apps. To create one or a saved search and call it from a workflow, see [references/rtr-scripts-and-saved-searches.md](references/rtr-scripts-and-saved-searches.md).
+> RTR scripts work in custom apps only, not certified (CrowdStrike Store) ones. App RTR scripts and saved searches: [references/rtr-scripts-and-saved-searches.md](references/rtr-scripts-and-saved-searches.md).
 
 ## Calling Functions from Workflows
 
-Functions called via `id: functions.{name}.{handler}` must have `workflow_integration` in the manifest. Set it at create time with `foundry functions create --wf-expose` (plus `--input-schema`/`--output-schema`). For an existing function without it, add the block to the handler in `manifest.yml` (no CLI flag sets it later, so `development-workflow`'s hand-edit rule allows it) (`id: ""`, `disruptive`, `system_action`, `tags`, as `--wf-expose` writes it) and redeploy: the deploy fills in the `id` and binds it, including on a function that was already deployed without one. Missing it fails deploy with `referenced function '{name}' and handler '{handler}' does not have workflow_integration properties defined`.
+Functions called via `id: functions.{name}.{handler}` must have `workflow_integration` in the manifest. Set it at create time with `foundry functions create --wf-expose` (plus `--input-schema`/`--output-schema`). For an existing function without it, add the block to the handler in `manifest.yml` (`id: ""`, `disruptive`, `system_action`, `tags`, as `--wf-expose` writes it; `development-workflow`'s hand-edit rule allows it) and redeploy: the deploy fills in the `id` and binds it, including on a function that was already deployed without one. Missing it fails deploy with `referenced function '{name}' and handler '{handler}' does not have workflow_integration properties defined`.
 
 > **⚠️ Every non-empty `properties:` on a function action needs a declared `request_schema`.** A function action passes only the properties its `request_schema` declares; undeclared properties are **silently dropped** with no error. Symptom: a function that "runs fine" but behaves as if an input was blank. Declare the schema at create time via `--input-schema` (hand-editing the manifest does not bind it).
 
@@ -171,7 +171,7 @@ Removing a workflow from the manifest does NOT delete its server-side artifact �
 
 ### Sticky-409 recovery (structural change re-provisions and 409s)
 
-A structural edit that re-provisions a workflow (a new action, an edited `next`/edge, an added trigger parameter) can fail with `Duplicate workflow name (409)` / `system definition with id … already provisioned on cid …`. **A used name stays reserved**, even after you delete the Falcon Fusion SOAR workflow, so the escape is to **rename to a brand-new unique name AND strip the `id`** (either alone still 409s). Steps: [references/advanced-patterns.md](references/advanced-patterns.md#sticky-409-recovery). It's step 1 of `development-workflow`'s Reserved Names and Re-Provisioning.
+A structural edit (a new action, an edited `next`/edge, an added trigger parameter) can fail with `Duplicate workflow name (409)` / `system definition with id … already provisioned on cid …`. **The name stays reserved** even after you delete the Fusion workflow, so **rename to a brand-new unique name AND strip the `id`** (either alone still 409s). Steps: [references/advanced-patterns.md](references/advanced-patterns.md#sticky-409-recovery); see `development-workflow`'s Reserved Names and Re-Provisioning.
 
 ## Error Handling
 
@@ -186,8 +186,7 @@ See [references/advanced-patterns.md](references/advanced-patterns.md) for workf
 | Task | Reference |
 |------|-----------|
 | Reading alerts/detections: Event Query vs. source-of-truth API | [references/event-query-vs-api.md](references/event-query-vs-api.md) |
-| Full workflow examples | [references/workflow-examples.md](references/workflow-examples.md) |
-| App RTR scripts and saved searches | [references/rtr-scripts-and-saved-searches.md](references/rtr-scripts-and-saved-searches.md) |
+| Full workflow examples; app RTR scripts and saved searches | [workflow-examples.md](references/workflow-examples.md), [rtr-scripts-and-saved-searches.md](references/rtr-scripts-and-saved-searches.md) |
 | Platform action discovery via API | [references/action-discovery.md](references/action-discovery.md) |
 | CEL expressions (patterns, has() vs null, extensions, schemaless, extension functions) | [references/cel-expressions.md](references/cel-expressions.md) |
 | Pagination strategies | [references/pagination-patterns.md](references/pagination-patterns.md) |

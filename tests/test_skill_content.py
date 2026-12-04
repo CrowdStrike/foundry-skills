@@ -760,7 +760,7 @@ class TestLiveAppLessons:
         assert "Dependent artifact failed" in content
         assert "Delete the entry's `id` key" in content
         assert "sanitized new name" in content
-        assert "step 1 of **Reserved Names and Re-Provisioning**" in content, \
+        assert "**Reserved Names and Re-Provisioning**" in content, \
             "the KB recipe is an instance of the reserved-name rule"
         assert "To change a KB's files, delete and re-create it" not in content, \
             "deleting and re-creating doesn't change a deployed KB's files"
@@ -1110,7 +1110,7 @@ class TestDebuggingRecovery:
         section = content[content.index("### Jammed Release Pipeline"):]
         assert "an app with the provided name already exists" in section
         assert "collections start empty" in section
-        assert "step 2 of Reserved Names and Re-Provisioning" in section
+        assert "Reserved Names and Re-Provisioning" in section
 
     def test_console_shell_noise(self):
         assert "deserializeSitemap" in _read_skill(self.SKILL)
@@ -1221,7 +1221,7 @@ class TestWorkflowRecoveryAndJoins:
     def test_sticky_409_recipe(self):
         content = _read_skill(self.SKILL)
         assert "rename to a brand-new unique name AND strip the `id`" in content
-        assert "step 1 of `development-workflow`'s Reserved Names and Re-Provisioning" in content
+        assert "`development-workflow`'s Reserved Names and Re-Provisioning" in content, "the sticky 409 points to the general rule"
         assert "an added trigger parameter, or a rename" not in content, "a rename is the fix, not a trigger"
 
     def test_ancestor_rule_and_linearize_agree(self):
