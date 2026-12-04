@@ -93,3 +93,31 @@ def test_every_router_phrase_passes_the_early_exit():
     gate = re.compile(r"foundry|falcon|crowdstrike")
     assert all(gate.search(noun) for noun in nouns), [n for n in nouns if not gate.search(n)]
     assert "*foundry*|*falcon*|*crowdstrike*" in source
+
+
+def _route(prompt):
+    """Send a prompt through the router hook and return its stdout."""
+    import json
+    payload = json.dumps({"hook_event_name": "UserPromptSubmit", "prompt": prompt})
+    return subprocess.run([ROUTER], input=payload, capture_output=True, text=True, timeout=30,
+                          check=False, env={**os.environ, "CLAUDE_PLUGIN_ROOT": _ROOT}).stdout
+
+
+@pytest.mark.skipif(not shutil.which("jq"), reason="jq not installed")
+@pytest.mark.parametrize("prompt", [
+    "why does foundry apps deploy fail?",
+    "run foundry functions exec on my handler",
+    "foundry rtr-scripts run keeps timing out",
+])
+def test_hook_routes_prompts_that_name_a_development_command(prompt):
+    assert "FOUNDRY PLUGIN DETECTED" in _route(prompt)
+
+
+@pytest.mark.skipif(not shutil.which("jq"), reason="jq not installed")
+@pytest.mark.parametrize("prompt", [
+    "foundry apps are cool",
+    "refactor the login form validation in src/auth.ts",
+    "foundry completion bash",
+])
+def test_hook_ignores_prose_and_non_development_commands(prompt):
+    assert "FOUNDRY PLUGIN DETECTED" not in _route(prompt)
