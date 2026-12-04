@@ -80,7 +80,7 @@ Four ways to test functions locally:
 
 ```bash
 # 1. Via Foundry CLI with Docker (random ports, closest to production)
-foundry functions run
+foundry functions run --no-prompt
 
 # 2. Direct Go execution (port 8081, no Docker required)
 cd functions/my-function && go run main.go

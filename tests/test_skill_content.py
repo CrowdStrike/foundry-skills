@@ -38,6 +38,12 @@ class TestNGSIEMQueryRecipe:
         assert "Class Disambiguation" in content
         assert "ingest_data" in content, "must name FoundryLogScale's ingestion method"
 
+    def test_foundry_logscale_search_methods_listed(self):
+        """FalconPy's FoundryLogScale has execute and execute_dynamic; the class note lists them."""
+        content = _read_skill(self.SKILL)
+        assert "does NOT have the search methods" not in content
+        assert "`execute`" in content and "execute_dynamic" in content
+
     def test_search_all_repository_documented(self):
         """Must document 'search-all' as the required repository value."""
         content = _read_skill(self.SKILL)
@@ -756,6 +762,8 @@ class TestLiveAppLessons:
         assert "Dependent artifact failed" in content
         assert "Delete the entry's `id` key" in content
         assert "sanitized new name" in content
+        assert "**Reserved Names and Re-Provisioning**" in content, \
+            "the KB recipe is an instance of the reserved-name rule"
         assert "To change a KB's files, delete and re-create it" not in content, \
             "deleting and re-creating doesn't change a deployed KB's files"
         assert "To refresh it you must re-download and overwrite" not in content
@@ -775,8 +783,8 @@ class TestLiveAppLessons:
         assert '--scope "devices:read"' not in content, "CLI 2.1.2 has no --scope flag"
         assert 'analyst access" --no-prompt' in content, "roles create needs --no-prompt too"
         assert "major version" in content
-        assert "rejects some allowlisted scopes" in content
-        assert "`humio-auth-proxy:read`" in content
+        assert "rejects allowlisted scopes such as `cases:read` and `humio-auth-proxy:read`" in content, \
+            "users on 2.1.2 still need to know why scopes add fails"
         assert "deploy accept it" not in content, \
             "validate rejects hand-added scopes that aren't on the allowlist"
 
@@ -814,13 +822,25 @@ class TestLiveAppLessons:
         assert "user not authorized to access the requested capability" in _read_skill(self.SECURITY)
 
     def test_manifest_hand_edit_exceptions_agree(self):
+        """One list decides which manifest fields may be hand-edited; the other files point to it."""
         workflow = _read_skill(self.WORKFLOW)
-        assert "allowlisted `auth.scopes` names that `scopes add` rejects" in workflow
-        assert "renaming a deployed KB" in workflow
-        with open(os.path.join(_ROOT, "AGENTS.md")) as f:
+        rule = "the CLI owns `id`, `app_id`, `path`, `entrypoint`, and request/response schemas"
+        assert rule in workflow
+        assert "only when no CLI command sets it or the CLI rejects a valid value" in workflow
+        assert "This is the one list." in workflow
+        for case in ("agent `model` and `tools`", "agent `exposure` after create", "no `agents edit`",
+                     "a handler appended to `handlers:`", "allowlisted `auth.scopes` names on a CLI older than 2.1.3",
+                     "removing declined or invalid scopes", "renaming a deployed KB", "RBAC `permissions:` keys"):
+            assert case in workflow, f"the one list is missing: {case}"
+        with open(os.path.join(_ROOT, "AGENTS.md"), encoding="utf-8") as f:
             agents_md = f.read()
-        assert "one sanctioned reason" not in agents_md
-        assert "rename a deployed knowledge base" in agents_md
+        assert "one list of manifest hand-edits" in agents_md and "`development-workflow`" in agents_md
+        for stale in ("rename a deployed knowledge base", "to remove declined or invalid scopes"):
+            assert stale not in agents_md, f"AGENTS.md repeats the list: {stale}"
+        for path in ("skills/ai-agents-development/SKILL.md", "skills/functions-development/SKILL.md",
+                     "skills/workflows-development/SKILL.md"):
+            assert "`development-workflow`'s hand-edit rule" in _read_skill(path), path
+        assert "The complete list of allowed hand-edits" not in _read_skill("skills/ai-agents-development/SKILL.md")
 
     def test_identity_and_status_codes(self):
         content = _read_skill(self.DEBUG)
@@ -1092,9 +1112,35 @@ class TestDebuggingRecovery:
         section = content[content.index("### Jammed Release Pipeline"):]
         assert "an app with the provided name already exists" in section
         assert "collections start empty" in section
+        assert "Reserved Names and Re-Provisioning" in section
 
     def test_console_shell_noise(self):
         assert "deserializeSitemap" in _read_skill(self.SKILL)
+
+
+class TestResponseSchemaMismatch:
+    """Install-time response_schema mismatch: undeclared fields block install."""
+
+    SKILL = "skills/debugging-workflows/SKILL.md"
+    REF = "skills/debugging-workflows/references/response-schema-mismatch.md"
+
+    def test_heading_exists_in_skill(self):
+        assert "### Function Output Schema Mismatch" in _read_skill(self.SKILL)
+
+    def test_reference_mentions_install_failure(self):
+        content = _read_skill(self.REF)
+        assert "contains unknown variable" in content
+        assert "response_schema.json" in content
+
+    def test_fix_includes_release_step(self):
+        content = _read_skill(self.REF)
+        assert "release" in content.lower(), "fix must say deploy AND release"
+        assert "redeploy, and retry install" not in content
+
+    def test_no_unverifiable_claims(self):
+        content = _read_skill(self.REF)
+        assert "most common silent blocker" not in content
+        assert "passes CI" not in content
 
 
 class TestCollectionsSdkExamples:
@@ -1177,6 +1223,7 @@ class TestWorkflowRecoveryAndJoins:
     def test_sticky_409_recipe(self):
         content = _read_skill(self.SKILL)
         assert "rename to a brand-new unique name AND strip the `id`" in content
+        assert "`development-workflow`'s Reserved Names and Re-Provisioning" in content, "the sticky 409 points to the general rule"
         assert "an added trigger parameter, or a rename" not in content, "a rename is the fix, not a trigger"
 
     def test_ancestor_rule_and_linearize_agree(self):
@@ -1236,6 +1283,52 @@ class TestRbacWiring:
             assert "Do NOT `git checkout manifest.yml`" in _read_skill(path), path
 
 
+class TestReservedNames:
+    """One rule for re-provisioning: a deployed artifact's name stays reserved in its app_id."""
+
+    SKILL = "skills/development-workflow/SKILL.md"
+    PATTERNS = "skills/development-workflow/references/advanced-patterns.md"
+
+    def test_rule_names_the_cases_it_applies_to(self):
+        skill = _read_skill(self.SKILL)
+        assert "Some names stay reserved" in skill and "Match the error first" in skill
+        patterns = _read_skill(self.PATTERNS)
+        section = patterns[patterns.index("## Reserved Names and Re-Provisioning"):]
+        rows = {
+            "409 name must be unique for an app": "Step 1",
+            "existed previously, but was deleted": "Step 2",
+            "Dependent artifact failed (400)": "Step 2",
+        }
+        for error, step in rows.items():
+            line = next((l for l in section.splitlines() if error in l and l.startswith("|")), None)
+            assert line and line.rstrip(" |").endswith(step), f"{error!r} should lead to {step}"
+        assert "other artifact types haven't been checked" in section
+
+    def test_install_failure_is_kept_apart_from_name_collisions(self):
+        patterns = _read_skill(self.PATTERNS)
+        section = patterns[patterns.index("## Reserved Names and Re-Provisioning"):]
+        assert "missing required subscription to use action" in section
+        assert "Don't rename the handler" in section and "`id` to `\"\"`" in section
+
+    def test_ladder_steps_and_costs(self):
+        patterns = _read_skill(self.PATTERNS)
+        section = patterns[patterns.index("## Reserved Names and Re-Provisioning"):]
+        assert "1. **New artifact name, no `id`.**" in section and "2. **New app.**" in section
+        for cost in ("installed again", "install settings entered again", "collections start empty"):
+            assert cost in section, cost
+
+    def test_recovery_sites_point_to_the_rule(self):
+        sites = [
+            "skills/debugging-workflows/SKILL.md",
+            "skills/workflows-development/SKILL.md",
+            "skills/collections-development/SKILL.md",
+            "skills/ai-agents-development/references/workflow-invocation.md",
+            "skills/ai-agents-development/references/knowledge-bases.md",
+        ]
+        for path in sites:
+            assert "Reserved Names and Re-Provisioning" in _read_skill(path), path
+
+
 # ── Auditing an existing app (app-audit) ────────────────────────────────────
 
 
@@ -1251,6 +1344,13 @@ class TestAppAudit:
         documented = set(re.findall(r"^\| `([a-z-]+)` \|", _read_skill(self.SKILL), re.M))
         assert emitted == documented
 
+    def test_security_ci_example_runs_a_script_that_exists(self):
+        examples = _read_skill("skills/security-patterns/references/security-examples.md")
+        scripts = set(re.findall(r"python scripts/(\w+\.py)", examples))
+        assert scripts, "the CI example stopped running a bundled script"
+        for name in scripts:
+            assert os.path.exists(os.path.join(os.path.dirname(self.SCRIPT), name)), name
+
 
 # ── Scope allowlist (security-patterns) ─────────────────────────────────────
 
@@ -1260,8 +1360,10 @@ class TestScopeAllowlist:
 
     ALLOWLIST = "skills/security-patterns/references/scope-allowlist.md"
     SCOPE = re.compile(r"`([a-z][a-z0-9-]+:(?:read|write))`|^\s*-\s+\"?([a-z][a-z0-9-]+:(?:read|write))\"?\s*(?:#|$)", re.M)
-    # Names the skills mention only to say they are wrong.
-    NOT_DECLARED = {"hosts:read"}
+    # The names in `foundry auth scopes add --scopes "a:read,b:write"`
+    SCOPES_FLAG = re.compile(r"--scopes[= ]+[\"']?([a-z0-9:,-]+)")
+    # A name a skill mentions only to say it's wrong, and the one sentence that does.
+    NOT_DECLARED = {"hosts:read": "skills/functions-falcon-api/SKILL.md"}
 
     def _allowlist_section(self, heading):
         content = _read_skill(self.ALLOWLIST)
@@ -1276,10 +1378,11 @@ class TestScopeAllowlist:
         return set(re.findall(r"`([a-z0-9-]+:(?:read|write))`", self._allowlist_section("Artifact scopes Foundry adds itself")))
 
     def _skill_files(self):
-        for base, _, files in os.walk(os.path.join(_ROOT, "skills")):
-            for name in files:
-                if name.endswith(".md"):
-                    yield os.path.join(base, name)
+        for top in ("skills", "use-cases"):
+            for base, _, files in os.walk(os.path.join(_ROOT, top)):
+                for name in files:
+                    if name.endswith(".md"):
+                        yield os.path.join(base, name)
         yield os.path.join(_ROOT, "AGENTS.md")
 
     def test_allowlist_count_matches_heading(self):
@@ -1296,18 +1399,161 @@ class TestScopeAllowlist:
         assert "content-update:read" not in self._allowed(), "validate rejects it; the allowlisted name is content-update-policies:read"
         assert "content-update-policies:read" in self._allowed()
 
-    def test_every_scope_named_in_skills_validates(self):
-        known = self._allowed() | self._artifact() | self.NOT_DECLARED
+    def test_every_scope_named_in_skills_and_use_cases_validates(self):
+        known = self._allowed() | self._artifact()
         unknown = {}
         for path in self._skill_files():
             if path.endswith("scope-allowlist.md"):
                 continue
             with open(path, encoding="utf-8") as f:
-                for match in self.SCOPE.finditer(f.read()):
-                    scope = match.group(1) or match.group(2)
-                    if scope not in known:
-                        unknown.setdefault(scope, os.path.relpath(path, _ROOT))
+                text = f.read()
+            relpath = os.path.relpath(path, _ROOT)
+            named = [m.group(1) or m.group(2) for m in self.SCOPE.finditer(text)]
+            for flag in self.SCOPES_FLAG.finditer(text):
+                named += [name for name in flag.group(1).split(",") if ":" in name]
+            for scope in named:
+                if scope not in known and self.NOT_DECLARED.get(scope) != relpath:
+                    unknown.setdefault(scope, relpath)
         assert not unknown, f"not on the scope allowlist, so validate rejects them: {unknown}"
+
+
+# ── Foundry CLI 2.1.3 scope commands and validation (built from the release commit) ──
+
+
+class TestCli213Scopes:
+    """2.1.3 adds `auth scopes list`, checks `scopes add` against the server, and validates more of the manifest."""
+
+    SECURITY = "skills/security-patterns/SKILL.md"
+    ALLOWLIST = "skills/security-patterns/references/scope-allowlist.md"
+    WORKFLOW = "skills/development-workflow/SKILL.md"
+    DEBUG = "skills/debugging-workflows/SKILL.md"
+    ERRORS = "skills/debugging-workflows/references/manifest-validation-errors.md"
+
+    def _debug_row(self, starts_with):
+        rows = [line for line in _read_skill(self.ERRORS).splitlines() if line.startswith(starts_with)]
+        assert len(rows) == 1, f"expected one validation-error row starting {starts_with!r}"
+        return rows[0]
+
+    def test_debugging_skill_links_the_validation_errors(self):
+        assert "(references/manifest-validation-errors.md)" in _read_skill(self.DEBUG), \
+            "the rows live in a reference, so the Common Issue Patterns table must point to it"
+
+    def test_scopes_list_is_the_live_allowlist_check(self):
+        for path in (self.SECURITY, self.ALLOWLIST):
+            assert "foundry auth scopes list --json --no-prompt" in _read_skill(path) \
+                or "foundry auth scopes list --no-prompt" in _read_skill(path), path
+        allowlist = _read_skill(self.ALLOWLIST)
+        for field in ("`available`", "`is_system_scope`"):
+            assert field in allowlist, f"--json prints {field}; agents need it to tell subscription from allowlist"
+
+    def test_scopes_list_not_listed_as_rejecting_no_prompt(self):
+        line = next(l for l in _read_skill(self.WORKFLOW).splitlines() if "`apps list-deployments`" in l and "`list-sockets`" in l.replace("ui extensions list-sockets", "`list-sockets`"))
+        assert "auth scopes list" not in line, "2.1.3's auth scopes list accepts --no-prompt"
+        for command in ("completion", "help"):
+            assert f"`{command}`" in line, f"the CLI's built-in {command} rejects --no-prompt"
+
+    def test_older_cli_upgrades_before_hand_editing(self):
+        content = _read_skill(self.SECURITY)
+        bullet = next(l for l in content.splitlines() if l.startswith("- **On CLI 2.1.2 or older"))
+        assert bullet.index("upgrade") < bullet.index("by hand"), "upgrading is the first answer; a hand edit is the fallback"
+        assert "If the user can't upgrade" in bullet
+        assert 'scope "<scope>" is not a valid scope' in content, "2.1.3's rejection must not send agents to a hand edit"
+
+    def test_prerequisite_check_names_the_minimum_cli(self):
+        line = next(l for l in _read_skill(self.WORKFLOW).splitlines() if l.startswith("foundry version "))
+        assert "2.1.3" in line and "brew upgrade" in line, \
+            "without hooks this is the only place an agent learns the minimum and the upgrade command"
+
+    def test_minimum_matches_the_session_start_hook(self):
+        with open(os.path.join(_ROOT, "hooks", "foundry-session-start.sh"), encoding="utf-8") as f:
+            hook_min = re.search(r'^MINIMUM_VERSION="([0-9.]+)"', f.read(), re.M).group(1)
+        assert f"Need {hook_min}+" in _read_skill(self.WORKFLOW)
+
+    def test_scope_removal_is_a_listed_manifest_exception_everywhere(self):
+        """security-patterns tells agents to remove a declined scope by hand; the MUST NOT rule must allow it."""
+        assert "remove just that entry from `auth.scopes`" in _read_skill(self.SECURITY)
+        assert "removing declined or invalid scopes" in _read_skill(self.WORKFLOW), \
+            "the one list of hand-edits must allow it, since the MUST NOT rule is what agents read"
+
+    def test_validate_after_scopes_add(self):
+        """scopes add saves unchecked scopes when no allowlist can be fetched or cached."""
+        for path in (self.SECURITY, self.ALLOWLIST):
+            content = _read_skill(path)
+            assert "foundry apps validate --no-prompt" in content, path
+            assert "unchecked" in content, f"{path} must say why a successful add isn't validation"
+
+    def test_available_flag_not_treated_as_entitlement(self):
+        """IsAvailable returns true when no subscription data was fetched."""
+        assert "Don't treat `available: true` or no warning as proof of entitlement" in _read_skill(self.SECURITY)
+        assert "`available` defaults to `true`" in _read_skill(self.ALLOWLIST)
+
+    def test_manifest_rule_keeps_its_reason(self):
+        line = next(l for l in _read_skill(self.WORKFLOW).splitlines() if l.startswith("- **MUST NOT edit `manifest.yml`**"))
+        assert "double-path errors" in line, "the reason is what stops agents hand-fixing path and entrypoint"
+
+    def test_subscription_warning_is_not_a_rejection(self):
+        content = _read_skill(self.SECURITY)
+        assert "You do not have the required subscription for the following scopes" in content
+        assert "is still added" in content, "the CLI only warns, so the scope lands in manifest.yml"
+        row = self._debug_row("| `You do not have the required subscription")
+        assert "still added" in row
+
+    def test_scope_errors_have_debugging_rows(self):
+        assert "auth scopes list" in self._debug_row("| `scopes are not allowed in foundry app")
+        assert "don't hand-add" in self._debug_row('| `scope "<scope>" is not a valid scope`')
+
+    def test_new_manifest_validation_errors_have_debugging_rows(self):
+        paths = self._debug_row('| `functions "a" and "b" both use path')
+        assert "differ only in case" in paths, "the case-only collision has its own wording"
+        assert "rtr scripts ... have the same name" in paths
+        entry = self._debug_row('| `ui entrypoint "<path>" must be within the app directory`')
+        assert "ui-development" in entry, "restore the CLI-generated entrypoint, don't invent one"
+
+
+class TestAgentSchemaRows:
+    """The input and output schema rows describe the same file-name rule in the same terms."""
+
+    REF = "skills/ai-agents-development/references/manifest-schema.md"
+
+    def test_input_and_output_rows_say_the_same_thing(self):
+        rows = {name: line for line in _read_skill(self.REF).splitlines()
+                for name in ("input_schema", "output_schema")
+                if line.startswith(f"| {name.split('_')[0].capitalize()} schema |")}
+        assert set(rows) == {"input_schema", "output_schema"}
+        for name, line in rows.items():
+            assert f"Must be `{name}.json`" in line and "the deploy backend reads only that name" in line
+            assert "rejects any other value, or an inline schema, on every manifest load" in line, name
+            assert "CLI 2.1" not in line, f"{name}: the minimum CLI is 2.1.3, so a version caveat is stale"
+
+
+class TestActionsViewExamples:
+    """`--output-schema` and `--mock` fail when the name matches several actions, so the examples use a full name."""
+
+    SKILL = "skills/workflows-development/SKILL.md"
+
+    def test_single_result_flags_are_not_shown_with_a_broad_name(self):
+        lines = [l for l in _read_skill(self.SKILL).splitlines()
+                 if "workflows actions view" in l and ("--output-schema" in l or "--mock" in l)]
+        assert lines, "the skill stopped showing --output-schema and --mock"
+        for line in lines:
+            name = re.search(r'--name "([^"]+)"', line).group(1)
+            assert name != name.lower(), f"{name!r} looks like a search phrase, not an exact action name: {line}"
+        assert "matching exactly one action" in _read_skill(self.SKILL)
+
+
+class TestTtyErrors:
+    """`no TTY available` on a current CLI means missing flags, not an old CLI."""
+
+    REF = "skills/development-workflow/references/headless-operation.md"
+
+    def test_current_tty_error_means_missing_flags(self):
+        content = _read_skill(self.REF)
+        section = content[content.index("## TTY Errors"):content.index("## US-GOV-1")]
+        assert "no TTY available" in section and "Pass the missing values as flags" in section
+        assert "is required when --no-prompt flag is used" in section
+        assert "older than v2.0.1" in section, "the upgrade advice applies only to the old progress error"
+        old = section[section.index("could not open a new TTY"):section.index("no TTY available")]
+        assert "Upgrade" in old and "no TTY available" not in old
 
 
 # ── Workflows outside the app (live-tested on US-2) ─────────────────────────
@@ -1354,6 +1600,182 @@ class TestOutsideWorkflows:
         assert "<definition-id>" in section
         assert not re.search(r"\bid: [0-9a-f]{32}\b", section), "a copied ID only works in the CID it came from"
         assert "from that output, not from this example" in section
+
+
+# ── UI extension sockets (ui-development, CLI guard) ────────────────────────
+
+class TestExtensionSockets:
+    """The CLI guard and the ui-development socket table list the same socket IDs."""
+
+    SKILL = "skills/ui-development/SKILL.md"
+    GUARD = os.path.join(_ROOT, "hooks", "foundry-cli-guard.sh")
+
+    def test_guard_and_skill_list_the_same_sockets(self):
+        table = set(re.findall(r"^\| [^|]+ \| `([a-z.-]+)` \|", _read_skill(self.SKILL), re.M))
+        with open(self.GUARD, encoding="utf-8") as f:
+            guard = set(re.search(r'VALID_SOCKETS="([^"]+)"', f.read()).group(1).split())
+        assert table and table == guard
+
+    def test_use_cases_pass_socket_ids(self):
+        for name in sorted(os.listdir(os.path.join(_ROOT, "use-cases"))):
+            content = _read_skill(os.path.join("use-cases", name))
+            for value in re.findall(r'--sockets "([^"]+)"', content):
+                assert " " not in value, f"use-cases/{name} passes a display name to --sockets: {value}"
+
+
+# ── RTR scripts and saved searches (workflows-development) ──────────────────
+
+class TestRtrScriptsAndSavedSearches:
+    """RTR scripts and saved searches have a reference, and the pointers to it resolve."""
+
+    REF = "skills/workflows-development/references/rtr-scripts-and-saved-searches.md"
+    WORKFLOWS = "skills/workflows-development/SKILL.md"
+    ORCHESTRATOR = "skills/development-workflow/SKILL.md"
+
+    def test_workflows_skill_points_at_the_reference(self):
+        content = _read_skill(self.WORKFLOWS)
+        assert "references/rtr-scripts-and-saved-searches.md" in content
+        assert "investigation-pipeline" not in content, "the RTR pointer should lead to the RTR reference"
+
+    def test_orchestrator_routes_both_artifacts(self):
+        assert "RTR script, saved search → workflows-development" in _read_skill(self.ORCHESTRATOR)
+
+    def test_rtr_action_and_output_paths(self):
+        content = _read_skill(self.REF)
+        assert "id: rtr_scripts.check_registry" in content
+        assert ".RTR.App_check_registry." in content
+        assert "$args[0]" in content
+
+    def test_reserved_names_documented(self):
+        content = _read_skill(self.REF)
+        assert "`device_id`" in content and "`stdout`" in content
+
+    def _commands(self, content, prefix):
+        """Each `prefix ...` shell command in the reference, with continuation lines joined."""
+        joined = re.sub(r"\\\n\s*", " ", content)
+        return [line.strip() for line in joined.splitlines() if line.strip().startswith(prefix)]
+
+    def test_saved_search_create_examples_are_runnable(self):
+        """With --no-prompt the CLI requires these flags, and a query file keeps it from opening an editor."""
+        commands = self._commands(_read_skill(self.REF), "foundry saved-searches create")
+        commands += self._commands(_read_skill("skills/development-workflow/references/advanced-patterns.md"),
+                                   "foundry saved-searches create")
+        assert commands, "the docs stopped showing a saved-searches create command"
+        for command in commands:
+            for flag in ("--query-path", "--repo", "--params", "--earliest", "--latest", "--no-prompt"):
+                assert flag in command, f"{flag} missing from: {command}"
+            if "--wf-expose" in command:
+                assert "--output-schema-path" in command, f"a shared saved search needs an output schema: {command}"
+
+    def test_rtr_create_example_passes_the_schemas_its_manifest_shows(self):
+        content = _read_skill(self.REF)
+        commands = self._commands(content, "foundry rtr-scripts create")
+        assert commands
+        for command in commands:
+            if "--wf-expose" in command:
+                assert "--wf-input-schema" in command and "--wf-output-schema" in command, command
+        assert "input_schema: input_schema.json" in content and "output_schema: output_schema.json" in content
+
+    def test_saved_search_test_data_example_uses_a_json_array_and_the_flag(self):
+        commands = self._commands(_read_skill(self.REF), "foundry saved-searches upload")
+        assert commands
+        for command in commands:
+            assert "--test-data" in command, command
+            assert ".ndjson" not in command and "--file-path" in command, command
+
+    def test_function_example_passes_search_arguments_in_the_body(self):
+        content = _read_skill(self.REF)
+        call = content[content.index("logscale.execute("):]
+        call = call[:call.index(")") + 1]
+        assert "search_parameters=" in call and "parameters=" not in call.replace("search_parameters=", "")
+
+    def test_saved_search_action_id_left_to_the_catalog(self):
+        content = _read_skill(self.REF)
+        assert "id: saved_searches." not in content and "id: logscale." not in content
+
+
+# ── App lifecycle: other CIDs, App Docs, install effects (development-workflow) ─
+
+class TestAppLifecycleReference:
+    """Sharing across CIDs, App Docs, and what install, update, and uninstall do."""
+
+    REF = "skills/development-workflow/references/advanced-patterns.md"
+
+    def test_other_cids_need_export_and_import(self):
+        content = _read_skill(self.REF)
+        assert "don't support Falcon Flight Control" in content
+        assert "15 MB" in content and "Major version `1.0.0`" in content
+        assert "in each CID separately" in content
+        assert "Import an App" in content, "the import limits come from a public docs page, so name it"
+
+    def test_app_docs_commands_and_block(self):
+        content = _read_skill(self.REF)
+        assert "foundry docs create --name README.md --no-prompt" in content
+        assert "foundry docs add --image-path" in content and "app_docs/ first" in content
+        assert "entrypoint: README.md" in content
+
+    def test_install_update_uninstall_effects(self):
+        content = _read_skill(self.REF)
+        assert "Minor and Patch releases update installed instances automatically" in content
+        assert "An update can interrupt running jobs" in content
+        assert "Uninstall doesn't delete the data" in content
+        assert "don't promise that to a user" in content, "the docs don't say reinstall restores a collection's data"
+
+
+# ── Native dashboards and set-homepage (ui-development) ─────────────────────
+
+class TestDashboardsAndHomepage:
+    """Dashboards are built in App builder, and set-homepage changes the homepage later."""
+
+    SKILL = "skills/ui-development/SKILL.md"
+    REF = "skills/ui-development/references/advanced-patterns.md"
+
+    def test_dashboards_are_built_in_app_builder(self):
+        content = _read_skill(self.REF)
+        assert "Dashboards are built in App builder, not the Foundry CLI" in content
+        assert "`config_path`" in content
+
+    def test_set_homepage_documented(self):
+        assert "foundry ui set-homepage --ref pages." in _read_skill(self.SKILL)
+        content = _read_skill(self.REF)
+        assert "foundry ui set-homepage --ref pages.my-page --no-prompt" in content
+        assert "Open app" in content
+
+
+# ── CLI diagnostics (debugging-workflows) ───────────────────────────────────
+
+class TestCliDiagnostics:
+    """--verbose and the CLI log file are documented, and the skill points to them."""
+
+    SKILL = "skills/debugging-workflows/SKILL.md"
+    REF = "skills/debugging-workflows/references/cli-diagnostics.md"
+
+    def test_skill_points_to_the_reference(self):
+        assert "references/cli-diagnostics.md" in _read_skill(self.SKILL)
+
+    def test_verbose_and_logging_configure(self):
+        content = _read_skill(self.REF)
+        assert "`--verbose` is the CLI's one global flag" in content
+        assert "foundry logging configure --enabled --level debug --no-prompt" in content
+        assert "Remove those before you share a log" in content
+
+
+class TestChangeLogExamples:
+    """`foundry apps deploy` rejects a change log under 5 characters, so a literal example must be longer."""
+
+    def test_literal_change_logs_are_long_enough(self):
+        too_short = []
+        files = [os.path.join(_ROOT, name) for name in ("AGENTS.md", "README.md")]
+        for top in ("skills", "use-cases"):
+            for base, _, names in os.walk(os.path.join(_ROOT, top)):
+                files += [os.path.join(base, n) for n in names if n.endswith(".md")]
+        for path in files:
+            with open(path, encoding="utf-8") as f:
+                for lineno, line in enumerate(f, 1):
+                    for value in re.findall(r"(?:--change-log|-c)[= ]+\"([^\"]*)\"", line):
+                        if value != "..." and len(value) < 5:
+                            too_short.append(f"{os.path.relpath(path, _ROOT)}:{lineno}: {value!r}")
+        assert not too_short, f"the CLI rejects change logs under 5 characters: {too_short}"
 
 
 # ── Falcon cases from a function (live-tested on US-2) ──────────────────────

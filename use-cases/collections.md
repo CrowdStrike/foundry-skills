@@ -108,9 +108,11 @@ const falcon = new FalconApi();
 await falcon.connect();
 
 const prefs = falcon.collection({ collection: 'user_preferences' });
-await prefs.write(userId, { theme: 'dark', lastUpdated: Date.now() });
+const userId = 'user-123';
+await prefs.write(userId, { userId, theme: 'dark', lastUpdated: Date.now() });
 const data = await prefs.read(userId);
-const results = await prefs.search({ filter: "theme:'dark'" });
+// filter and sort use the schema's indexable fields (fql_name), here user_id and last_updated
+const results = await prefs.search({ filter: `user_id:'${userId}'`, sort: 'last_updated|desc', limit: 50, offset: '0' });
 await prefs.delete(userId);
 ```
 
@@ -131,7 +133,7 @@ foundry collections create --name X --schema S --wf-expose=false --no-prompt
 - **`SearchObjects` returns metadata, not full objects.** You must call `GetObject` with the `object_key` from search results to get actual values.
 - **`GetObject` returns bytes**, not a dict. Always `json.loads(result.decode("utf-8"))`.
 - **Max 10 indexable fields** per collection schema.
-- **UI extension `search()` does NOT use FQL.** It requires exact match values, unlike the Python API.
+- **UI `search()` takes an FQL filter** on indexable fields, plus `sort`, `limit`, and `offset` (see the collections-development skill).
 - **Separate API credentials needed** for local collection access. The Foundry CLI credentials lack Custom Storage scope. Create a new API client with Custom Storage read/write.
 - **`X-CS-APP-ID` header** is auto-set in cloud. For local dev, set `APP_ID` env var.
 - **No separate edit command**: Use `foundry collections create` with the same name to update an existing collection.

@@ -41,10 +41,10 @@
 ```bash
 # For apps with backend dependencies: deploy first, then iterate on UI
 foundry apps deploy --change-type Patch --change-log "Initial deployment" --no-prompt
-foundry ui run
+foundry ui run --no-prompt
 
 # For pure UI work (no API integration/collection/function calls): no deploy needed
-foundry ui run
+foundry ui run --no-prompt
 
 # Expected output:
 # Starting a local development server at http://localhost:25678. Enter Ctrl-C to shutdown
@@ -56,7 +56,7 @@ foundry ui run
 
 ```bash
 # 1. From the app root, start the development server
-foundry ui run
+foundry ui run --no-prompt
 
 # 2. In another terminal, rebuild the page on every change (React blueprint script)
 cd ui/pages/my-page && npm run watch
@@ -79,7 +79,7 @@ ps aux | grep "foundry ui"
 lsof -i :25678
 
 # Restart server if needed
-pkill -f "foundry ui" && foundry ui run
+pkill -f "foundry ui" && foundry ui run --no-prompt
 ```
 
 ### Handling Permission Errors
@@ -92,7 +92,7 @@ When `foundry ui run` shows permission errors:
 
 ```bash
 # Common resolution
-foundry ui run
+foundry ui run --no-prompt
 ```
 
 ## Console Messaging
@@ -101,6 +101,26 @@ Don't build your own `postMessage` channel to the Falcon console. foundry-js own
 
 - **Console context changes:** `falcon.events.on('data', handler)` (see [foundry-js.md](foundry-js.md#events-inter-extension-communication))
 - **Extension to extension (same app, same page):** `falcon.sendBroadcast(payload)` and `falcon.events.on('broadcast', handler)`
+
+## Dashboards and the Homepage
+
+### Dashboards
+
+A dashboard is the third kind of app UI, next to pages and extensions: a set of widgets, each backed by a query written in CrowdStrike Query Language. Dashboards are built in App builder, not the Foundry CLI (**App manager > the app > Edit app > Experience > Add dashboard**). Each widget takes a data view, a saved query, and a display type such as a chart, count, data table, or distribution list. A dashboard belongs to an app and is deployed and released with it.
+
+The manifest lists dashboards under `ui.dashboards` with `id`, `name`, `description`, `config_path` (the JSON file that defines the dashboard), and `permissions`. The docs don't describe writing these entries by hand, so build dashboards in App builder. They don't say whether `foundry apps sync` brings a dashboard into a local project, so deploy from App builder after adding one, or check the synced `manifest.yml`. When the user asks for a "dashboard" of charts over event data, offer a native dashboard before building a React page. A page fits when the view needs custom interaction, calls functions, or writes data.
+
+### Setting the homepage
+
+The homepage is what opens when a user clicks **Open app** in the App catalog. `foundry ui pages create --homepage` sets it at create time. To change it later, run:
+
+```bash
+foundry ui set-homepage --ref pages.my-page --no-prompt
+```
+
+`--ref` takes the same reference key as `navigation add --ref` and the manifest's `ui.homepage` (`pages.<page name>`), and it accepts a dashboard as well as a page. The CLI help calls it a "reference key," while the docs describe it as the page or dashboard name and one docs page shows `foundry ui set-homepage add`, so check `foundry ui set-homepage --help` if the key form is rejected. In App builder, a dashboard's **Configure navigation settings** has a **Set as app homepage** checkbox.
+
+Either way, the homepage isn't a menu entry. Add a navigation link for it too (see **CLI Scaffolding** in `SKILL.md`).
 
 ## Extension Builder (No-Code)
 

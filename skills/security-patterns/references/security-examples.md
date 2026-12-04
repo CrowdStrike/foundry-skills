@@ -235,6 +235,8 @@ class TestSecurityPatterns:
 
 ## CI/CD Security Pipeline
 
+The manifest check runs the `app-audit` skill's `audit_app.py`, which exits `1` when an error-level finding remains. Copy it from the skill's `scripts/` directory into the app repo, here as `scripts/audit_app.py`. It needs only PyYAML.
+
 ```yaml
 # .github/workflows/security.yml
 name: Security Checks
@@ -245,20 +247,32 @@ jobs:
   security:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v3
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
 
+      # Scans the git history for credentials. Matching the names "client_secret"
+      # or "api_key" with grep would also match this workflow file.
       - name: Secret Detection
         run: |
-          grep -r "client_secret" . && exit 1 || true
-          grep -r "api_key" . && exit 1 || true
+          docker run --rm -v "$PWD":/workspace -w /workspace \
+            trufflesecurity/trufflehog:latest \
+            git file:///workspace/ --branch HEAD --results=verified,unknown --fail
 
-      - name: Manifest Security Validation
-        run: python scripts/validate_manifest_security.py manifest.yml
-
-      - name: Dependency Security
+      - name: Manifest Audit
         run: |
-          pip install safety
-          safety check -r requirements.txt
+          pip install pyyaml
+          python scripts/audit_app.py .
+
+      - name: Dependency Audit
+        run: |
+          pip install pip-audit
+          status=0
+          for req in functions/*/requirements.txt; do
+            [ -f "$req" ] || continue   # an app with no Python functions has none
+            pip-audit -r "$req" || status=1
+          done
+          exit $status
 ```
 
 ## Falcon API Clients in Functions (Python)

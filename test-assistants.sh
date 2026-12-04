@@ -35,6 +35,9 @@
 #   3. Gives each assistant exactly ONE source pointing at the working tree. For
 #      Antigravity, which only loads plugins from ~/.gemini/config/plugins/, that
 #      means moving the installed copy aside and symlinking this repo in its place
+#   4. Starts Claude Code with no user, project, or local settings, so it doesn't
+#      inherit your CLAUDE.md, other plugins, hooks, or MCP servers, and with
+#      auto-memory off, so it reads no notes saved by an earlier run
 #
 # Everything is restored on exit, including on Ctrl-C, and a stash orphaned by a run
 # that was killed before it could tidy up is recovered at startup. The Antigravity
@@ -599,7 +602,7 @@ fi
 # Codex gets no sandbox-bypass flag on purpose. Its sandbox is what breaks the
 # CLI's token-cache write, so bypassing it would make this pass while users fail.
 ASSISTANTS=(
-  "Claude Code|claude|--plugin-dir|-p %%PROMPT%% --no-session-persistence --plugin-dir $REPO --dangerously-skip-permissions --verbose --output-format stream-json"
+  "Claude Code|claude|--plugin-dir|-p %%PROMPT%% --no-session-persistence --setting-sources= --settings {\"autoMemoryEnabled\":false} --plugin-dir $REPO --dangerously-skip-permissions --verbose --output-format stream-json"
   "Codex|codex|~/.agents/skills|exec %%PROMPT%% --ephemeral --skip-git-repo-check --json"
   "Copilot CLI|copilot|--plugin-dir|-p %%PROMPT%% --plugin-dir $REPO --allow-all --output-format json"
   "Cursor|agent|--plugin-dir|-p %%PROMPT%% --plugin-dir $REPO --force --trust --output-format stream-json"

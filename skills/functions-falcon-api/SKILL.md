@@ -198,7 +198,7 @@ When you need to **query** LogScale data (e.g., workflow execution stats from th
 
 > **⚠️ Class Disambiguation:**
 > - `NGSIEM` — Use for **querying** (async search jobs) and file uploads (lookup files, CSV imports). This is the query interface.
-> - `FoundryLogScale` — Use only for **ingestion** (`ingest_data`). Despite the name suggesting broad LogScale functionality, it does NOT have the search methods.
+> - `FoundryLogScale` — **Ingestion** (`ingest_data`) and the app's saved searches (`execute`). Its `execute_dynamic` also searches, but use the verified `NGSIEM` pattern.
 
 ### Query Pattern (Python)
 

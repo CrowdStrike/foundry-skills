@@ -15,7 +15,7 @@ The skills are markdown-based and usable by any AI coding assistant. Claude Code
 
 ## Repository Structure
 
-- `skills/` - 13 skills, each with a `SKILL.md` file
+- `skills/` - 14 skills, each with a `SKILL.md` file
 - `hooks/` - Plugin hook scripts for intent routing and safety enforcement
 - `use-cases/` - Real-world implementation patterns extracted from [CrowdStrike Tech Hub](https://www.crowdstrike.com/tech-hub/ng-siem/?cspage=0&lang=English&type=Article) blog posts
 - `skills/*/scripts/` - Skill-specific helper scripts (OpenAPI adaptation, action search, Fusion redirect detection, deploy and release)
@@ -133,16 +133,16 @@ The `use-cases/` directory contains real-world implementation patterns extracted
 ```bash
 # Authentication & Environment Management
 foundry login                              # OAuth-based authentication
-foundry profile list                       # Lists profiles; the first line shows the active one
-foundry profile activate --name <name>     # Switch between environments
+foundry profile list --no-prompt           # Lists profiles; the first line shows the active one
+foundry profile activate --name <name> --no-prompt  # Switch between environments
 
 # App Development Lifecycle
 foundry apps create --name "X" --no-prompt --no-git  # Create new app
-foundry apps run                           # Start full app locally in dev mode
+foundry apps run --no-prompt               # Start full app locally in dev mode
 foundry apps validate --no-prompt           # Dry-run validation (no deploy)
-foundry apps deploy --change-type Patch --change-log "msg" --no-prompt  # Deploy to cloud
+foundry apps deploy --change-type Patch --change-log "Describe the change" --no-prompt  # Deploy to cloud
 foundry apps release --change-type Patch --deployment-id <id> --notes "Release notes" --no-prompt  # Release to app catalog (notes: 10-1000 chars)
-foundry ui run                             # Local UI development server
+foundry ui run --no-prompt                 # Local UI development server
 
 # Scaffolding Commands (ALWAYS use --no-prompt)
 foundry api-integrations create --name "X" --spec path.json --no-prompt   # Create API integration
@@ -160,14 +160,14 @@ foundry agents delete --name "X" --no-prompt                                # De
 foundry knowledge-bases delete --name "X" --no-prompt                       # Delete knowledge base
 ```
 
-> **AI agents and knowledge bases:** subcommands are `create` and `delete` only — there is no `list` or `edit`. Build knowledge bases *before* the agents that reference them; `agents create` validates the references and fails otherwise. Agent exposure is set at create time with `--expose-charlotte-chat`, `--expose-agent-as-tool` (requires `--input-schema`), and `--expose-workflow-system-action`; only `model` and `tools` lack CLI flags. Hand-edit `manifest.yml` only for those, for allowlisted `auth.scopes` names that `foundry auth scopes add` rejects, to rename a deployed knowledge base, and to add or remove RBAC permission keys in an artifact's `permissions:` list (see `security-patterns`). See the `ai-agents-development` skill.
+> **AI agents and knowledge bases:** subcommands are `create` and `delete` only — there is no `list` or `edit`. Build knowledge bases *before* the agents that reference them; `agents create` validates the references and fails otherwise. Agent exposure is set at create time with `--expose-charlotte-chat`, `--expose-agent-as-tool` (requires `--input-schema`), and `--expose-workflow-system-action`, and nothing changes it afterward but a manifest edit. Only `model` and `tools` lack CLI flags. `development-workflow` has the one list of manifest hand-edits and the rule behind it. See also `ai-agents-development` and `security-patterns`.
 
 ## Quality and Thoroughness
 
 When building Falcon Foundry apps, take your time and do each step thoroughly. Quality is more important than speed. Specifically:
 
 - Do not skip validation steps (validate early after API integrations and collections with `foundry apps validate --no-prompt`)
-- Do not skip the Vite `noAttr()` fix for UI pages - a blank page wastes more time than the 30 seconds to add it
+- Leave the React blueprint's `vite.config.js` as scaffolded. It already includes `noAttr()`, which Foundry's sandboxed iframe needs
 - Read each sub-skill's Common Pitfalls section before implementing that capability
 - Verify CLI commands succeed before moving to the next step - do not chain multiple scaffolding commands blindly
 

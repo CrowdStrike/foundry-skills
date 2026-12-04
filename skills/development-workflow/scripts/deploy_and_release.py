@@ -116,7 +116,9 @@ def main(argv=None, runner=run):
     parser.add_argument("--change-type", default="Patch", choices=("Major", "Minor", "Patch"))
     parser.add_argument("--notes", help="release notes (default: the change log)")
     parser.add_argument("--no-release", action="store_true", help="deploy and wait only")
-    parser.add_argument("--timeout", type=int, default=900, help="seconds to wait (default 900)")
+    # Under the 600 s most assistants allow one shell command, so a slow deployment
+    # reaches the exit-3 message below instead of being killed first.
+    parser.add_argument("--timeout", type=int, default=540, help="seconds to wait (default 540)")
     parser.add_argument("--interval", type=int, default=5, help="seconds between polls")
     args = parser.parse_args(argv)
 
@@ -134,4 +136,5 @@ def main(argv=None, runner=run):
     return finish(args, runner, version)
 
 if __name__ == "__main__":
+    sys.stdout.reconfigure(line_buffering=True)  # each line reaches a piped reader at once
     sys.exit(main())

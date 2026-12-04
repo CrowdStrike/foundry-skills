@@ -34,13 +34,13 @@ foundry workflows create --name "my-workflow" --spec /tmp/workflow.yaml --no-pro
 ### Discover Available Actions and Triggers
 
 ```bash
-foundry workflows actions view --name "send email" --no-prompt              # Look up by name
-foundry workflows actions view --name "send email" --no-prompt --output-schema  # Output schema
-foundry workflows actions view --name "send email" --no-prompt --mock       # Mock output
-foundry workflows triggers view --no-prompt                                 # List triggers
+foundry workflows actions view --name "send email" --no-prompt   # List every match
+foundry workflows actions view --name "ClickSend - Send Email" --no-prompt --output-schema
+foundry workflows actions view --name "ClickSend - Send Email" --no-prompt --mock
+foundry workflows triggers view --no-prompt                      # List triggers
 ```
 
-> **Always use `--no-prompt` on `actions view`/`triggers view`** — without it, multiple or partial matches trigger an interactive prompt that fails in headless environments (`Error: no TTY available`); as of CLI 2.1.1 matches are listed non-interactively. The bundled `action_search.py` works without a manifest directory — see [references/action-discovery.md](references/action-discovery.md).
+> **Use `--no-prompt` on `actions view`/`triggers view`**: without it, multiple matches prompt and fail headless (`no TTY available`); with it they're listed. `--output-schema` and `--mock` need a `--name` matching exactly one action, or they fail with "multiple actions match". The bundled `action_search.py` works without a manifest directory — see [references/action-discovery.md](references/action-discovery.md).
 
 ## Workflow Structure
 
@@ -89,17 +89,19 @@ workflows:
 
 Trigger type and schedule are defined inside the workflow YAML file (via `trigger:` block), not in the manifest. The manifest only declares the workflow name, path, and optional permissions.
 
-> RTR scripts are not supported in certified Foundry apps (apps published to the CrowdStrike Store). RTR workflows work in custom/internal apps only. For full RTR multi-host orchestration and investigation-pipeline examples, see [references/workflow-examples.md](references/workflow-examples.md).
+> RTR scripts work in custom apps only, not certified (CrowdStrike Store) ones. App RTR scripts and saved searches: [references/rtr-scripts-and-saved-searches.md](references/rtr-scripts-and-saved-searches.md).
 
 ## Calling Functions from Workflows
 
-Functions called via `id: functions.{name}.{handler}` must have `workflow_integration` in the manifest. Set it at create time with `foundry functions create --wf-expose` (plus `--input-schema`/`--output-schema`). For a function created without it whose schemas are already set, add the block to the handler in `manifest.yml` (`id: ""`, `disruptive`, `system_action`, `tags`, as `--wf-expose` writes it) and redeploy: the deploy fills in the `id` and binds it, including on a function that was already deployed without one. Missing it fails deploy with `referenced function '{name}' and handler '{handler}' does not have workflow_integration properties defined`.
+Functions called via `id: functions.{name}.{handler}` must have `workflow_integration` in the manifest. Set it at create time with `foundry functions create --wf-expose` (plus `--input-schema`/`--output-schema`). For an existing function without it, add the block to the handler in `manifest.yml` (`id: ""`, `disruptive`, `system_action`, `tags`, as `--wf-expose` writes it; `development-workflow`'s hand-edit rule allows it) and redeploy: the deploy fills in the `id` and binds it, including on a function that was already deployed without one. Missing it fails deploy with `referenced function '{name}' and handler '{handler}' does not have workflow_integration properties defined`.
 
-> **⚠️ Every non-empty `properties:` on a function action needs a declared `request_schema`.** A function action passes the handler only the properties its `request_schema` declares; an undeclared property is **silently dropped**, even with `additionalProperties: true`, and no error is raised. Symptom: a function that "runs fine" but behaves as if an input was blank. Declare every property the workflow passes. Declare the schema at create time via `foundry functions create … --input-schema` (hand-editing the manifest does not bind it).
+> **⚠️ Every non-empty `properties:` on a function action needs a declared `request_schema`.** A function action passes only the properties its `request_schema` declares; undeclared properties are **silently dropped** with no error. Symptom: a function that "runs fine" but behaves as if an input was blank. Declare the schema at create time via `--input-schema` (hand-editing the manifest does not bind it).
+
+> **⚠️ Every function output field a workflow references needs a declared `response_schema` property.** Undeclared fields fail install with `contains unknown variable` — `additionalProperties: true` does not help. Full rule and fix: [references/response-schema-install-blocker.md](references/response-schema-install-blocker.md).
 
 **Calling the app's own AI agent**: `id: ai_agents.<agent name>` with `input` (the prompt) and `version_constraint: ~1`; the agent needs `exposure.workflows.system_action: true`, and its reply is read downstream as `${data['action_key.response']}`. `apps validate` doesn't resolve it — check the deploy output. Full walkthrough (aliasing, the `(2018) Action was not found` trap, `json_with_schema` field access) in the `ai-agents-development` skill's `references/workflow-invocation.md`.
 
-> **⚠️ Reading Falcon alerts/detections/incidents? Depends on whether the workflow already holds the object.** *Enriching* one the workflow was triggered on (query by its ID) → Event Query action, schemaless. *Fetching a population you don't have* ("summarize all high-severity alerts") → source-of-truth API: a native platform action (e.g. Cases → Search Cases) or a FalconPy `Alerts`/`Detects` function — an Event Query can silently return nothing (NG-SIEM contents are connector-dependent). See [references/event-query-vs-api.md](references/event-query-vs-api.md).
+> **⚠️ Reading Falcon alerts/detections/incidents? Depends on whether the workflow already holds the object.** *Enriching* one the workflow was triggered on (query by its ID) → Event Query action, schemaless. *Fetching a population you don't have* ("summarize all high-severity alerts") → source-of-truth API: a native platform action (e.g. Cases → Search Cases) or a FalconPy `Alerts` function — an Event Query can silently return nothing (NG-SIEM contents are connector-dependent). See [references/event-query-vs-api.md](references/event-query-vs-api.md).
 
 ## Calling API Integration Operations
 
@@ -165,11 +167,11 @@ The exception is `multi_instance: true` at the top of the workflow YAML. With it
 
 ## NEVER Delete and Recreate Workflows
 
-Removing a workflow from the manifest does NOT delete its server-side artifact — recreating with the same name → `409 name must be unique for an app`, and a once-failed artifact taints the dependency graph (`400 dependent artifact failed`), blocking all further deploys. **Update in place instead**: keep the manifest entry and its name, edit the YAML, and redeploy; to re-bind to a recreated function, update the `id: functions.{name}.{handler}` reference. Only delete a workflow if you truly won't recreate it with the same name. If an in-place structural edit hits a 409, use the sticky-409 recipe below. A `400 dependent artifact failed` is different: the failed artifact blocks every later deploy of the app, and recovery means a fresh app (see `ai-agents-development`'s `references/workflow-invocation.md`).
+Removing a workflow from the manifest does NOT delete its server-side artifact — recreating with the same name → `409 name must be unique for an app`, and a once-failed artifact taints the dependency graph (`400 dependent artifact failed`), blocking all further deploys. **Update in place instead**: keep the manifest entry and its name, edit the YAML, and redeploy; to re-bind to a recreated function, update the `id: functions.{name}.{handler}` reference. Only delete a workflow if you truly won't recreate it with the same name. If an in-place structural edit hits a 409, use the sticky-409 recipe below. A `400 dependent artifact failed` is different: the failed artifact blocks every later deploy of the app, so recovery is a fresh app (step 2 of `development-workflow`'s Reserved Names and Re-Provisioning).
 
 ### Sticky-409 recovery (structural change re-provisions and 409s)
 
-A structural edit that re-provisions a workflow (a new action, an edited `next`/edge, an added trigger parameter) can fail with `Duplicate workflow name (409)` / `system definition with id … already provisioned on cid …`. **Deleting the Falcon Fusion SOAR workflow does NOT free the name — a used name stays reserved**, so re-deploying the same name keeps 409ing. The reliable escape is to **rename to a brand-new unique name AND strip the `id`** (do both; either one alone still 409s) — the full step-by-step recovery is in [references/advanced-patterns.md](references/advanced-patterns.md#sticky-409-recovery).
+A structural edit (a new action, an edited `next`/edge, an added trigger parameter) can fail with `Duplicate workflow name (409)` / `system definition with id … already provisioned on cid …`. **The name stays reserved** even after you delete the Fusion workflow, so **rename to a brand-new unique name AND strip the `id`** (either alone still 409s). Steps: [references/advanced-patterns.md](references/advanced-patterns.md#sticky-409-recovery); see `development-workflow`'s Reserved Names and Re-Provisioning.
 
 ## Error Handling
 
@@ -184,7 +186,7 @@ See [references/advanced-patterns.md](references/advanced-patterns.md) for workf
 | Task | Reference |
 |------|-----------|
 | Reading alerts/detections: Event Query vs. source-of-truth API | [references/event-query-vs-api.md](references/event-query-vs-api.md) |
-| Full workflow examples (RTR, investigation) | [references/workflow-examples.md](references/workflow-examples.md) |
+| Full workflow examples; app RTR scripts and saved searches | [workflow-examples.md](references/workflow-examples.md), [rtr-scripts-and-saved-searches.md](references/rtr-scripts-and-saved-searches.md) |
 | Platform action discovery via API | [references/action-discovery.md](references/action-discovery.md) |
 | CEL expressions (patterns, has() vs null, extensions, schemaless, extension functions) | [references/cel-expressions.md](references/cel-expressions.md) |
 | Pagination strategies | [references/pagination-patterns.md](references/pagination-patterns.md) |

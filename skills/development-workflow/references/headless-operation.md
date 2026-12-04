@@ -36,7 +36,7 @@ foundry profile create \
 Then activate it non-interactively:
 
 ```bash
-foundry profile activate --name "my-profile"
+foundry profile activate --name "my-profile" --no-prompt
 ```
 
 **Option 3: Extract Credentials for Later Headless Use**
@@ -75,19 +75,12 @@ Commands that prompt for user input support `--no-prompt` to suppress prompts an
 **Commands that do NOT exist** (do not attempt these):
 - `foundry apps init` — use `foundry apps create` instead
 
-## Disabling the Enhanced UI (TUI) — TTY Error Fix
+## TTY Errors
 
-The Foundry CLI has an enhanced UI mode (TUI progress monitor) that requires a TTY. In non-interactive environments (Claude Code, CI/CD, SSH), the TUI will fail with:
+Two different errors mention a terminal:
 
-```
-Error: could not open a new TTY: open /dev/tty: device not configured
-```
-
-or hang and produce garbled output.
-
-**Fix:** As of Foundry CLI v2.0.1, headless mode is detected automatically and the CLI falls back to plain text output. No env var or prefix needed; upgrade an older CLI rather than working around it. Only CLIs older than v2.0.1 read `FOUNDRY_UI_HEADLESS_MODE=true`; current releases ignore it.
-
-**Keywords:** TTY, TUI, `/dev/tty`, `device not configured`, `could not open a new TTY`, enhanced UI, progress monitor
+- **`Error: could not open a new TTY: open /dev/tty: device not configured`**, or garbled progress output, comes from a CLI older than v2.0.1, which added automatic headless detection for its progress display. Upgrade to at least the 2.1.3 minimum (`brew upgrade crowdstrike/foundry-cli/foundry`).
+- **`no TTY available: provide content via files or command-line flags`** is current behavior. A command that needs a value it wasn't given tries to prompt, and with no terminal it fails. Pass the missing values as flags. With `--no-prompt` the error names each missing flag instead (`flag --cid is required when --no-prompt flag is used`), so add `--no-prompt` to every command to get the specific message. An assistant that gives commands a pseudo-terminal can wait on the prompt instead of failing, which looks like a hang.
 
 ## US-GOV-1 Headless Configuration
 
@@ -107,7 +100,7 @@ When operating as a CLI agent:
 3. **Never run `foundry login` without user confirmation:** The browser flow will hang in headless environments
 4. **Always pass all required flags:** Never rely on interactive prompts — always include `--no-prompt` where supported
 5. **Use `--no-git` on `foundry apps create`:** Prevents git init prompts in environments where git may not be configured
-6. **Headless mode** is detected automatically by Foundry CLI v2.0.1+, including in CI. On an older CLI, upgrade.
+6. **Headless mode** is detected automatically, including in CI.
 7. **Choose the app directory automatically:** Use the current directory unless it is an unrelated repository; in that case use a sibling directory and request write access if the sandbox requires it.
 
 ### The token cache write is expected — approve it

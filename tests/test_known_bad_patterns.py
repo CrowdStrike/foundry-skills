@@ -4,7 +4,7 @@ Each entry is an API call, manifest field, or ID format that once appeared in a
 skill, looked plausible, and was wrong: invented foundry-js methods, manifest
 keys the CLI never writes, an action-ID shape that doesn't exist. Agents copy
 these examples, so a single regression ships broken apps. The whole of
-skills/ and AGENTS.md is scanned, not just the file where each was first found.
+skills/, use-cases/, AGENTS.md, and README.md are scanned, not just the file where each was first found.
 """
 
 import os
@@ -36,20 +36,24 @@ BANNED = [
     (r"<sl-(table|form)\b", "Shoelace 2.x has no table or form component"),
     (r"shoelace@2\.x/", "pin the installed Shoelace version"),
     (r"var\(--link-color\)", "not a Toucan token"),
-    # Functions (crowdstrike-foundry-function FDK, foundry-fn-go, FalconPy)
+    # Functions (crowdstrike-foundry-function FDK, foundry-fn-go, FalconPy). Method names in
+    # code are checked by test_falconpy_methods.py; keyword arguments and prose stay here.
     (r"def handler\(event", "the FDK entry point is @func.handler with func.run(), not a lambda-style handler"),
     (r"request\.params\.get\([\"']", "RequestParams has header and query only; use params.query[...]"),
     (r"ingest_data\(body=", "ingest_data needs data_file=; body= raises KeyError 'file'"),
+    (r"\.update_case\(|`update_case`", "the CaseManagement method is update_case_fields"),
     (r"falconpy\.api_complete import", "api_complete exports no operation names"),
     (r"X-CS-ACCESSTOKEN", "Go handlers get the token from r.AccessToken"),
     (r"github\.com/crowdstrike/foundry-fn-go", "the module path is github.com/CrowdStrike/foundry-fn-go (case-sensitive)"),
     (r"falcon\.NewClient\(fdk\.FalconClientOpts\(\)\)", "falcon.NewClient takes *falcon.ApiConfig"),
     (r"localhost:8081/[A-Za-z]", "the local FDK runner routes on the JSON envelope's url, posted to the root URL"),
-    (r"(APIIntegrations\(\)|api_integrations)\.execute\(", "FalconPy has no execute(); use execute_command_proxy()"),
-    (r"\.update_case\(|`update_case`", "the CaseManagement method is update_case_fields"),
     (r"product:'detections'", "not an Alerts product value; endpoint detections are epp"),
     (r"self\.collection\.query\(|\{'\$(gte|gt|lte|lt|in|eq)'", "collection search takes FQL strings via SearchObjects"),
     (r"if not auth\.token\(\)", "token() returns a dict, which is always truthy"),
+    (r"\bsearch_query_(start|end)=|\brepositories=\[", "execute_dynamic takes start=, end=, and repo_or_view=; FalconPy drops other keys"),
+    (r"execute_command_proxy\([^)]*\brequest=\{", "execute_command_proxy ignores request=; pass the full body="),
+    (r"def handler\(request, config\)", "the FDK entry point is @func.handler with func.run()"),
+    (r"idp-graph:", "Identity Protection GraphQL uses identity-graphql:write"),
     # Falcon Fusion SOAR
     (r"\binvokeFunction\b|\bactivity: (read|write)Collection\b|`(read|write)Collection`", "workflows call functions.<name>.<handler> and collections.<name>.<op>"),
     (r"b3305a8e09d3430b9cd4e2fc1dfa73f3", "a node-key suffix; Put and run file is a29b38809708ffc5fb18a03676520b1a"),
@@ -60,6 +64,7 @@ BANNED = [
     (r"foundry apps clone[^\n]*--name", "apps clone has no --name flag"),
     (r"falcon\.us-gov(-1)?\.crowdstrike\.com", "the US-GOV-1 console is falcon.laggar.gcw.crowdstrike.com"),
     (r"update_ids", "no such command; IDs are filled by foundry apps validate or deploy"),
+    (r"Requires Foundry CLI 2\.[01]\.\d\+|CLI 2\.1\.[0-2]\+\)|as of CLI 2\.1\.1", "the minimum CLI is 2.1.3; version notes below it are stale"),
     # Manifest format (tests/fixtures/manifest-vocabulary.json)
     (r"^\s+csp:\s*$", "page CSP lives under content_security_policy:"),
     (r"\bconnect_src\b|\bimg_src\b|\bscript_src\b|\bdefault_src\b", "CSP directives are hyphenated (connect-src)"),
@@ -76,9 +81,10 @@ BANNED = [
 
 def _files():
     paths = [os.path.join(dirpath, name)
-             for dirpath, _, names in os.walk(os.path.join(_ROOT, "skills"))
+             for top in ("skills", "use-cases")
+             for dirpath, _, names in os.walk(os.path.join(_ROOT, top))
              for name in names if name.endswith(".md")]
-    paths.append(os.path.join(_ROOT, "AGENTS.md"))
+    paths += [os.path.join(_ROOT, "AGENTS.md"), os.path.join(_ROOT, "README.md")]
     return sorted(p for p in paths if os.path.exists(p))
 
 

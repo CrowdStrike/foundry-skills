@@ -47,10 +47,10 @@ foundry login
 foundry apps create --name "my-app" --no-prompt --no-git
 cd my-app
 foundry ui extensions create --name "My Extension" \
-  --from-template React --sockets "Endpoint detection details" --no-prompt
+  --from-template React --sockets "activity.detections.details" --no-prompt
 
 # Local development
-foundry ui run
+foundry ui run --no-prompt
 
 # Deploy, release, install
 foundry apps deploy \
@@ -67,7 +67,7 @@ ui:
   extensions:
     - name: My Extension
       sockets:
-        - Endpoint detection details
+        - activity.detections.details
 ```
 
 ## Gotchas
