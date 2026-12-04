@@ -24,7 +24,7 @@ User needs to fetch paginated data from an external API (threat intel feeds, CMD
 ### Function-Based (Small Datasets)
 
 1. **Create a function** that fetches one page and saves state to a collection.
-2. **Loop inside the function** if all pages fit within the 15-minute timeout.
+2. **Loop inside the function** if all pages fit within its timeout (15 minutes at most).
 3. **Add a reset endpoint** for testing and recovery.
 4. **Test locally first** -- iterate faster than deploy/release/install cycle.
 
@@ -141,9 +141,9 @@ def get_pagination_state(key):
 - **The "0" gotcha**: When a function omits the `next` field, the workflow engine maps it to `"0"` (not null). Your loop condition MUST check both: `next:!null+next:!'0'`. Without both checks, the loop runs forever.
 - **Omit `next` field when done** -- do not return `next: null`. Use Pythonic approach: only add the key if there is a next token.
 - **Save state AFTER successful processing**, not before. Otherwise a failure loses data and the checkpoint advances past unprocessed records.
-- **Function timeout is 15 minutes max**. If your dataset might exceed this, use workflow-based pagination from the start.
-- **Workflow limits**: 100,000 iterations, 7-day execution window.
+- **A function runs 30 seconds by default and 15 minutes at most** (`--max-exec-duration-seconds`, 1-900). If your dataset might exceed the limit you set, use workflow-based pagination from the start.
+- **Workflow limits**: 100,000 loop iterations, and 10,000 rows per search result from the Next-Gen SIEM integration. The docs list no maximum execution time for a workflow.
 - **Add jitter to retries** to prevent thundering herd: `5 * (2 ** attempt) + random.uniform(0, 2)`.
-- **FalconPy auto-renews tokens** during long workflows -- use it instead of raw HTTP when calling Falcon APIs.
+- **Build the FalconPy client inside the handler, never at module scope.** In a function, FalconPy gets its token from the request being handled, so a module-level client is built at import with no token and returns `401` on every call. Use FalconPy instead of raw HTTP when calling Falcon APIs.
 - **Test workflow behavior locally** with a bash script that chains curl calls, extracting `next` from each response and passing it to the next call.
 - **Six pagination patterns**: offset/limit, cursor, page-number, Link header (RFC 5988), search-after (Elasticsearch), timestamp-based. Identify which pattern the API uses before implementing.

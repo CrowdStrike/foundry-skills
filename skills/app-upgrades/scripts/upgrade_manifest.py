@@ -311,7 +311,7 @@ BASE_URLS = {
     "us-2": "https://api.us-2.crowdstrike.com",
     "eu-1": "https://api.eu-1.crowdstrike.com",
     "us-gov-1": "https://api.laggar.gcw.crowdstrike.com",
-    "us-gov-2": "https://api.us-gov-2.crowdstrike.com",
+    "us-gov-2": "https://api.us-gov-2.crowdstrike.mil",
 }
 
 

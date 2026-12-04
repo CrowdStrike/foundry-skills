@@ -37,7 +37,7 @@ When you do need to fetch a population, prefer in order:
 1. **A native platform action**, if one exists — no app, no code. Examples:
    - CrowdStrike Cases → **Search Cases** (`filter: detection_ids:'<id>'`)
    - Hosts, Incidents, and other first-party Fusion SOAR actions
-2. **A FalconPy `Alerts`/`Detects` function** — only when no native action covers the need.
+2. **A FalconPy `Alerts` function** — only when no native action covers the need.
    Requires the app to declare the matching OAuth scope (e.g. `alerts:read`) and wire the
    function into the workflow. See [../../functions-falcon-api/SKILL.md](../../functions-falcon-api/SKILL.md).
 

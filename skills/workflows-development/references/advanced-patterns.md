@@ -49,24 +49,24 @@ Test individual Functions independently before workflow integration (requires Do
 
 ```bash
 # Test the aggregation function
-foundry functions run
+foundry functions run --no-prompt
 
 # Test a specific function by name
-foundry functions run --name aggregate-rtr-results
+foundry functions run --name aggregate-rtr-results --no-prompt
 ```
 
 ## Workflow Validation (without execution)
 
 ```bash
 # Validate a workflow definition with mock data
-foundry workflows executions validate --definition my-workflow --mocks mocks.json
+foundry workflows executions validate --definition my-workflow --mocks mocks.json --no-prompt
 ```
 
 ## End-to-End Testing
 
 ```bash
 # Start a workflow execution with mock data and wait for completion
-foundry workflows executions start --definition my-workflow --mocks mocks.json --wait-for 30
+foundry workflows executions start --definition my-workflow --mocks mocks.json --wait-for 30 --no-prompt
 
 # Check execution status (use the execution ID that start printed)
 foundry workflows executions view <execution_id> --no-prompt

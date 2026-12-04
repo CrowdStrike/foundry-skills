@@ -135,8 +135,8 @@ requestBody:
 | **Data transformation needed** | Limited (CEL only) | Full language support |
 | **Multiple API calls** | Chain workflow steps | Single function handles all |
 | **State management** | Workflow variables | In-memory + collections |
-| **Timeout** | 30 seconds fixed | 30s - 900s configurable |
-| **Response size** | 10 MB max (JSON only) | 120 KB max |
+| **Timeout** | HTTP Request action: 30s default, configurable. API integration action: 5-120s | Up to 900s |
+| **Response size** | HTTP Request action: 10 MB max. API integration action: not stated in the docs | 1018 KB, request and response combined |
 
 Use HTTP Actions (via API Integrations) for straightforward API calls from workflows. Use Functions when complex data transformation, multiple sequential API calls, or longer execution times are needed.
 

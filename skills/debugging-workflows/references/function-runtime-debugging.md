@@ -11,7 +11,7 @@ Note the exec_id and status code from the output.
 
 **Step 2: Retrieve logs if not already displayed**
 ```bash
-foundry functions logs <exec_id>
+foundry functions logs <exec_id> --no-prompt
 ```
 
 Logs arrive 5-10 minutes after execution via the Firehose pipeline. The CLI polls automatically with a countdown.

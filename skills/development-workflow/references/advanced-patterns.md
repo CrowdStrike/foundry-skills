@@ -16,7 +16,7 @@ foundry version
 #            Expand the archive and add the installation directory to PATH
 
 # 2. Check authentication
-foundry profile list   # first line shows the active profile
+foundry profile list --no-prompt   # first line shows the active profile
 
 # If no profile exists, guide through one of:
 #   foundry profile create --name "my-profile" --api-client-id "<id>" --api-client-secret "<secret>" --cid "<cid>" --cloud-region "us-1" --no-prompt
@@ -350,7 +350,7 @@ To deploy the same app to multiple clouds (US-1, US-2, US-3, EU-1, etc.):
 
 2. **Switch profile** to the target cloud:
    ```bash
-   foundry profile activate --name "eu-1-profile"
+   foundry profile activate --name "eu-1-profile" --no-prompt
    ```
 
 3. **Deploy and release** as normal.

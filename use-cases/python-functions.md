@@ -16,15 +16,16 @@ User wants to create a Python function that processes data, calls Falcon APIs vi
    ```bash
    foundry functions create --name my-func --description "Does X" \
      --language python --handler-name my-handler --handler-path /my-path \
-     --handler-method POST --wf-expose wf-app-only-action --no-prompt
+     --handler-method POST --wf-expose --no-prompt
    ```
+   `--wf-expose` makes the handler a workflow action, available to the app's own workflows by default. Add `--wf-app-only-action=false` to offer it in customers' Falcon Fusion SOAR workflows as well.
 2. **Add FalconPy** to `requirements.txt` (leave version unpinned):
    ```
    crowdstrike-falconpy
    ```
 3. **Add auth scopes** for any Falcon APIs the function calls:
    ```bash
-   foundry auth scopes add   # search for the scope you need
+   foundry auth scopes add --scopes "devices:read" --no-prompt   # Hosts needs devices:read; see functions-falcon-api for the scope each class needs
    ```
 4. **Implement the handler** in `functions/<name>/main.py` following the FDK pattern.
 5. **Test locally** before deploying:
@@ -69,10 +70,19 @@ response = falcon.get_device_details(ids=host_id)
 from falconpy import APIIntegrations
 api = APIIntegrations()
 response = api.execute_command_proxy(
-    definition_id="IntegrationName",  # use manifest ID when running locally
-    operation_id="POST__api_now_table_tablename",
-    params={"path": {"tableName": "incident"}},
-    request={"json": payload, "headers": {"Accept": "application/json"}}
+    body={
+        "resources": [{
+            "definition_id": "IntegrationName",  # use manifest ID when running locally
+            "operation_id": "POST__api_now_table_tablename",
+            "request": {
+                "json": payload,
+                "params": {
+                    "path": {"tableName": "incident"},
+                    "header": {"Accept": "application/json"},
+                },
+            },
+        }]
+    }
 )
 ```
 
@@ -139,6 +149,6 @@ class FnTestCase(unittest.TestCase):
 - **Collections need separate API credentials**: The Foundry CLI client ID/secret does not have Custom Storage scope. Create a new API client with Custom Storage read/write.
 - **`X-CS-APP-ID` header**: Automatically set in cloud. For local testing, set `APP_ID` env var and add the header manually.
 - **Shared utilities across functions**: `sys.path.append("../")` works with `python main.py` but NOT with `foundry functions run` (Docker) or in FaaS. Copy `utils.py` into each function directory before deploying.
-- **Function limits**: 124 KB request, 120 KB response, 30s timeout (configurable to 900s), 256 MB RAM (configurable to 1 GB), 50 MB package size.
+- **Function limits**: 1018 KB for request and response combined, 30 s timeout from `foundry functions create` (up to 900 s), 256 MB memory (up to 1 GB), 50 MB zipped package. The functions-development skill has the full table.
 - **View function logs** in Next-Gen SIEM: `"#event_simpleName" = FunctionLogMessage | "fn_id" = {function ID}`
 - **Invoke without HTTP server**: `python main.py --data ./test_payload.json`

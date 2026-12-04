@@ -32,7 +32,7 @@ User wants to add contextual data (geolocation, threat intel, reputation scores)
 ### 2. Build the UI Extension with Extension Builder
 
 1. Foundry > App overview > Experience > Create an extension.
-2. Set extension location to a socket (e.g., `Endpoint detection details`).
+2. Set extension location to a socket (e.g., `Endpoint detection details`, whose ID for `--sockets` is `activity.detections.details`).
 3. Drag-and-drop UI components from the builder:
 
 **Display contextual data (from the detection):**
@@ -78,7 +78,7 @@ curl 'https://ipgeolocation.abstractapi.com/v1/?api_key={key}&ip_address={ip}'
 ```bash
 # CLI alternative: create extension with code
 foundry ui extensions create --name "IP Address Enrichment" \
-  --from-template React --sockets "Endpoint detection details" --no-prompt
+  --from-template React --sockets "activity.detections.details" --no-prompt
 ```
 
 ## Gotchas
