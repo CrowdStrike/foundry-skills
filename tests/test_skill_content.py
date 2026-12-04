@@ -1735,3 +1735,18 @@ class TestActionsViewExamples:
             name = re.search(r'--name "([^"]+)"', line).group(1)
             assert name != name.lower(), f"{name!r} looks like a search phrase, not an exact action name: {line}"
         assert "matching exactly one action" in _read_skill(self.SKILL)
+
+
+class TestTtyErrors:
+    """`no TTY available` on a current CLI means missing flags, not an old CLI."""
+
+    REF = "skills/development-workflow/references/headless-operation.md"
+
+    def test_current_tty_error_means_missing_flags(self):
+        content = _read_skill(self.REF)
+        section = content[content.index("## TTY Errors"):content.index("## US-GOV-1")]
+        assert "no TTY available" in section and "Pass the missing values as flags" in section
+        assert "is required when --no-prompt flag is used" in section
+        assert "older than v2.0.1" in section, "the upgrade advice applies only to the old progress error"
+        old = section[section.index("could not open a new TTY"):section.index("no TTY available")]
+        assert "Upgrade" in old and "no TTY available" not in old
