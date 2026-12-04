@@ -21,7 +21,7 @@ metadata:
 
 This skill covers exposing external APIs (third-party services or CrowdStrike Falcon APIs) to the Falcon Foundry platform via OpenAPI/Swagger specifications. These integrations make API operations available to Falcon Fusion SOAR workflows, Foundry UI extensions, Foundry Functions, and other Foundry capabilities.
 
-**API integrations are how Foundry manages credentials.** There is no secrets system, no encrypted env vars, and no key vault. When you register an API integration, the platform collects credentials at install time and manages tokens automatically. Change them later under **App catalog > the app > ⋮ > Modify settings**; `development-workflow` covers integrations added after install. This is why functions MUST call third-party REST APIs through `APIIntegrations().execute_command_proxy()` — not via raw HTTP with env vars.
+**API integrations are how Foundry manages credentials.** There is no secrets system, encrypted env var, or key vault. The platform collects an integration's credentials at install time and manages its tokens. Change them later under **App catalog > the app > ⋮ > Modify settings**; `development-workflow` covers integrations added after install. This is why functions MUST call third-party REST APIs through `APIIntegrations().execute_command_proxy()` — not via raw HTTP with env vars.
 
 For calling Falcon APIs from within Function code, see **functions-falcon-api** instead.
 
@@ -50,7 +50,7 @@ CrowdStrike Falcon API
 
 ### 1. Download the vendor's spec
 
-**NEVER write an OpenAPI spec from scratch when the vendor publishes one.** Hand-written specs produce incorrect response schemas, miss required parameters, and lack proper security definitions. Download the vendor's spec even if it has hundreds of endpoints — Foundry handles large specs fine. Do NOT rationalize writing a "focused" or "minimal" spec because the vendor spec is big.
+**NEVER write an OpenAPI spec from scratch when the vendor publishes one.** Hand-written specs get response schemas, required parameters, and security definitions wrong. Download the vendor's spec even with hundreds of endpoints; Foundry handles large specs. Do NOT rationalize writing a "focused" or "minimal" spec because the vendor spec is big.
 
 1. **Ask the user** if they have a local copy or know where to download it
 2. **Browse the repo first, don't guess URLs.** List its YAML and JSON files in one call (`HEAD` is the default branch), then download the spec with `curl`.
@@ -76,7 +76,7 @@ For detailed download commands and structural fix patterns, see [references/spec
 <plugin-root>/scripts/python.sh <skill-dir>/scripts/adapt_spec_for_foundry.py /tmp/VendorApi.yaml
 ```
 
-> **Dependencies:** `python.sh` runs the script in the plugin's managed venv (`~/.cache/claude-code-foundry/venv`, which has PyYAML) and builds it if it's missing; the import hook uses the same venv. Don't `pip install pyyaml` into a Homebrew or system Python, which fails with `externally-managed-environment` (PEP 668). Behind a package mirror, set `PIP_INDEX_URL` and run `<plugin-root>/scripts/setup-python-venv.sh`.
+> **Dependencies:** `python.sh` runs the script in the plugin's managed venv (`~/.cache/claude-code-foundry/venv`, which has PyYAML), building it if needed; the import hook uses it too. Don't `pip install pyyaml` into a Homebrew or system Python (PEP 668 `externally-managed-environment`). Behind a package mirror, set `PIP_INDEX_URL` and run `<plugin-root>/scripts/setup-python-venv.sh`.
 
 The helper is bundled with this skill at `scripts/adapt_spec_for_foundry.py`. Resolve that path relative to this `SKILL.md`, not the app workspace.
 
@@ -94,7 +94,7 @@ Foundry's UI import handles large/complex specs. Don't trim or simplify vendor s
 foundry api-integrations create --name "VendorApi" --description "Vendor API" --spec /tmp/VendorApi.yaml --no-prompt
 ```
 
-> **Always include `--description`** with `api-integrations create`. Even with `--no-prompt`, the CLI still interactively prompts for the optional description if omitted, causing `Error: EOF`. The value is capped at **50 characters** (`input must be at most 50 characters long`) — shorter than the 500-character limit other artifacts allow.
+> **Always include `--description`** with `api-integrations create`. Without it, the CLI prompts for one even under `--no-prompt` and fails with `Error: EOF`. It's capped at **50 characters** (`input must be at most 50 characters long`), not the 500 other artifacts allow.
 
 **Done.** For most integrations, this is all you need. Validate immediately after registering (`foundry apps validate --no-prompt`).
 
@@ -115,7 +115,7 @@ Only add `x-cs-operation-config` if the user's prompt explicitly asks to expose 
 | **Dual Auth** | Multiple schemes defined | User chooses at install time | ServiceNow ITSM (basic + oauth2) |
 | **CrowdStrike auto-auth** | Not needed — automatic for CrowdStrike APIs | None | — |
 
-**API key prefix:** `apiKey` type with `name: Authorization` and `in: header` works for APIs that send tokens via the Authorization header. Add `bearerFormat` to specify the prefix (e.g., `SSWS`, `Bearer`, `Token`) — Foundry reads this field to populate the "API key parameter prefix" in the install UI. The adapt script infers the prefix from the scheme's description automatically.
+**API key prefix:** `apiKey` with `name: Authorization` and `in: header` works for tokens sent in the Authorization header. Set the prefix (`SSWS`, `Bearer`, `Token`) in `bearerFormat`, which Foundry shows as the "API key parameter prefix" at install. The adapt script infers the prefix from the scheme's description.
 
 **Credentials go to every operation.** Foundry attaches the integration's credentials to every operation it proxies, including ones the spec marks public with `security: []` (verified 2026-10-19), and the adapt script removes those overrides. Don't count on an operation-level override to keep a credential away from an endpoint; put that endpoint in a separate integration with no security scheme.
 
@@ -224,13 +224,20 @@ const statusCode = response.resources?.[0]?.status_code;
 const body = response.resources?.[0]?.response_body;
 ```
 
-For Python (FalconPy), Go (gofalcon), and detailed UI examples, see [references/calling-patterns.md](references/calling-patterns.md).
+**Functions get a different shape.** The `resources[0].response_body` wrapper is foundry-js only. FalconPy's `execute_command_proxy` returns the vendor's JSON in `response["body"]` (Go: `response.Payload`), so function code that reads `resources` fails on every call:
+
+```python
+response = APIIntegrations().execute_command_proxy(definition_id="ServiceNow", operation_id="getIncident")
+if response["status_code"] >= 400:
+    return Response(code=response["status_code"], errors=[APIError(code=response["status_code"], message=str(response["body"]))])
+incident = response["body"]["result"]   # ServiceNow's own JSON
+```
 
 ## Efficiency Rules
 
 **Target: complete an API integration in under 5 minutes.** Download, adapt, register, deploy. That's it.
 
-**Let the adapt script handle the spec's auth scheme.** It handles auth conversion automatically — it was derived from 12 production Foundry apps. Don't read the spec up front to work out how auth works or reason about `apiKey` vs `http/bearer` vs SSWS; run the adapt script and register. The one exception: if the script's output, the import, or a test call shows it got a specific field wrong (auth fields included), patch only that field and tell the user what the script missed. Don't rework the rest of the spec.
+**Let the adapt script handle the spec's auth scheme.** It was derived from 12 production Foundry apps. Don't read the spec up front to work out how auth works or reason about `apiKey` vs `http/bearer` vs SSWS; run the adapt script and register. The one exception: if the script's output, the import, or a test call shows it got a specific field wrong (auth fields included), patch only that field and tell the user what the script missed. Don't rework the rest of the spec.
 
 **NEVER use Read or sed on large spec files.** Vendor specs can be 10K-80K+ lines. Reading them into context wastes millions of tokens and slows everything down. Instead:
 
@@ -262,7 +269,7 @@ json.dump(spec, open(sys.argv[1], 'w'), indent=2)
 - **Writing specs from scratch** when the vendor publishes one. Hand-written specs miss edge cases.
 - **Running spec linters before importing.** Foundry's import handles vendor specs with lint errors. Linting wastes time and tempts trimming.
 - **Trimming vendor specs.** Keep the full spec. Foundry handles large specs and unused operations gracefully.
-- **Skipping `adapt_spec_for_foundry.py`.** Only hosts that load this plugin's hooks (Claude Code, Codex, Copilot CLI, and Cursor plugin installs) run it automatically. Antigravity CLI and skill-symlink installs must invoke the bundled helper. The script converts unsupported auth schemes and fixes server URLs that would otherwise block saving in the Falcon console.
+- **Skipping `adapt_spec_for_foundry.py`.** Without it, unsupported auth schemes and server URLs block saving in the Falcon console. Hosts without the hooks (see the hook safety net above) must run it themselves.
 - **Including `https://` in server URLs** with variables. The Falcon console adds the protocol separately.
 - **Adding `default` to server variables** for dynamic domains. This renders a dropdown instead of a text field.
 - **Splitting domains** into `{subdomain}.vendor.com` without saying in the variable's `description` that users enter only the subdomain.
