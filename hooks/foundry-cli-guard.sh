@@ -76,7 +76,11 @@ JQ
 # The same foundry pieces with their argument values intact, for reading --name
 # and --sockets. Flag-presence checks use FOUNDRY_CMDS, so a quoted
 # "--no-prompt" in a commit message can't satisfy a real foundry command.
-FOUNDRY_RAW=$(printf '%s\n' "$COMMAND" | sed -e ':a' -e '/\\$/N; s/\\\n/ /; ta' |
+FOUNDRY_RAW=$(printf '%s' "$COMMAND" | jq -Rrs "$(cat <<'JQ'
+gsub("(?<opener><<-?[[:space:]]*[\"']?(?<w>[A-Za-z_][A-Za-z0-9_]*)[\"']?[^\n]*)\n(?:[^\n]*\n)*?[[:space:]]*\\k<w>(?=[[:space:]]|\\)|$)"; .opener)
+| gsub("\\\\\n"; " ")
+JQ
+)" |
   awk '{ gsub(/&&|\|\||;|\|/, "\n"); print }' |
   sed -E 's/^[[:space:]]*([A-Za-z_][A-Za-z0-9_]*=[^[:space:]]*[[:space:]]+)*//' |
   grep -E '^([^[:space:]]*/)?foundry([[:space:]]|$)' || true)
@@ -110,24 +114,28 @@ add_advisory() {
   ADVISORIES+=("$1")
 }
 
-# Every Foundry CLI command needs --no-prompt except the five whose --help
-# doesn't list it (CLI 2.1.3): apps list, apps list-deployments,
-# ui extensions list-sockets, login, and version. Without it, a command that
-# finds a value missing prompts and fails with Error: EOF.
-NO_PROMPT_EXEMPT='foundry\s+(apps\s+(list|list-deployments)|ui\s+extensions\s+list-sockets|login|version)(\s|$)'
+# Every Foundry CLI command needs --no-prompt unless its --help doesn't list it
+# (CLI 2.1.3): apps list, apps list-deployments, ui extensions list-sockets,
+# login, version, and the built-in completion and help. Without it, a command
+# that finds a value missing prompts and fails with Error: EOF.
+NO_PROMPT_EXEMPT='foundry\s+(apps\s+(list|list-deployments)|ui\s+extensions\s+list-sockets|login|version|completion|help)(\s|$)'
 if printf '%s\n' "$FOUNDRY_CMDS" | grep -E 'foundry\s+[a-z]' | grep -vE "$NO_PROMPT_EXEMPT" | grep -vqF -- '--no-prompt'; then
-  add_advisory "The command is missing --no-prompt. Foundry CLI commands run non-interactively in coding assistants, and one that needs a value it wasn't given will prompt and fail with Error: EOF. Add --no-prompt to every Foundry command except apps list, apps list-deployments, ui extensions list-sockets, login, and version. Example: foundry apps create --name \"app-name\" --no-prompt"
+  add_advisory "The command is missing --no-prompt. Foundry CLI commands run non-interactively in coding assistants, and one that needs a value it wasn't given will prompt and fail with Error: EOF. Add --no-prompt to every Foundry command whose --help lists it. The ones that don't are apps list, apps list-deployments, ui extensions list-sockets, login, version, completion, and help. Example: foundry apps create --name \"app-name\" --no-prompt"
 fi
 
-# Check for foundry apps deploy without --change-type
-# Omitting --change-type causes a 500 error (server-side panic) because the
-# Foundry API requires a change_type field in deploy requests.
-for DEPLOY_FLAG in --change-type --change-log; do
-  if missing_flag 'foundry\s+apps\s+deploy\b' "$DEPLOY_FLAG"; then
-    add_advisory "The command is missing ${DEPLOY_FLAG}. Foundry apps deploy requires --change-type and --change-log; without --change-type the API answers 500. Example: foundry apps deploy --change-type Patch --change-log \"description of changes\" --no-prompt"
+# Check for foundry apps deploy without --change-type or --change-log. A deploy
+# needs both. --diff-only and --re-deploy don't take change metadata, and -c is
+# the short form of --change-log.
+while IFS= read -r DEPLOY_CMD; do
+  [ -n "$DEPLOY_CMD" ] || continue
+  if ! printf '%s\n' "$DEPLOY_CMD" | grep -qE -- '--change-type'; then
+    add_advisory "The command is missing --change-type. Foundry apps deploy takes --change-type (Major, Minor, or Patch) and --change-log. Example: foundry apps deploy --change-type Patch --change-log \"description of changes\" --no-prompt"
+    break
+  elif ! printf '%s\n' "$DEPLOY_CMD" | grep -qE -- '--change-log|[[:space:]]-c[[:space:]=]'; then
+    add_advisory "The command is missing --change-log (-c), which must be at least 5 characters. Example: foundry apps deploy --change-type Patch --change-log \"description of changes\" --no-prompt"
     break
   fi
-done
+done < <(printf '%s\n' "$FOUNDRY_CMDS" | grep -E 'foundry\s+apps\s+deploy\b' | grep -vE -- '--diff-only|--re-deploy' || true)
 
 # Check for foundry knowledge-bases create without --files
 # A knowledge base must ship at least one file. With --no-prompt the CLI rejects
@@ -189,19 +197,23 @@ fi
 if [ "${FOUNDRY_SKIP_NAME_CONFIRM:-}" != "1" ]; then
   RESOURCE_CREATE_RE='foundry\s+(apps|functions|collections|workflows|api-integrations|rtr-scripts|agents|knowledge-bases|kb)\b.*\bcreate\b|foundry\s+ui\s+(pages|extensions)\b.*\bcreate\b'
   RESOURCE_DELETE_RE='foundry\s+(agents|knowledge-bases|kb)\b.*\bdelete\b'
-  if echo "$FOUNDRY_CMDS" | grep -qE "$RESOURCE_CREATE_RE|$RESOURCE_DELETE_RE"; then
-    # Extract resource name from --name flag (multiple syntax forms)
-    RESOURCE_NAME=$(flag_value "$RESOURCE_CREATE_RE|$RESOURCE_DELETE_RE" '--name')
+  # One confirmation per create or delete command, with the name read from that
+  # command, so a chained `apps create --name A && agents delete --name B` asks
+  # about each target and names the right one.
+  while IFS= read -r TARGET_CMD; do
+    [ -n "$TARGET_CMD" ] || continue
+    RESOURCE_NAME=$(printf '%s\n' "$TARGET_CMD" |
+      grep -oE -- '--name(=|[[:space:]]+)("[^"]*"|'"'"'[^'"'"']*'"'"'|[^[:space:]]+)' | head -1 |
+      sed -E 's/^--name(=|[[:space:]]+)//' | tr -d "\"'" || true)
     # Only fire if we extracted a real name (not empty, not a flag)
-    if [ -n "$RESOURCE_NAME" ] && ! echo "$RESOURCE_NAME" | grep -qE '^-'; then
-      if echo "$FOUNDRY_CMDS" | grep -qE "$RESOURCE_DELETE_RE"; then
-        CONFIRM_MSG="STOP — Confirm the deletion with the user before running this. You are about to delete the Foundry AI artifact \"${RESOURCE_NAME}\", which removes its manifest entry AND its entire directory from disk. There is no undo and no \`edit\` command to fall back on. Ask the user to confirm first, unless they already explicitly asked to delete this exact artifact."
+    if [ -n "$RESOURCE_NAME" ] && ! printf '%s' "$RESOURCE_NAME" | grep -qE '^-'; then
+      if printf '%s\n' "$TARGET_CMD" | grep -qE "$RESOURCE_DELETE_RE"; then
+        add_advisory "STOP — Confirm the deletion with the user before running this. You are about to delete the Foundry AI artifact \"${RESOURCE_NAME}\", which removes its manifest entry AND its entire directory from disk. There is no undo and no \`edit\` command to fall back on. Ask the user to confirm first, unless they already explicitly asked to delete this exact artifact."
       else
-        CONFIRM_MSG="STOP — Confirm the resource name with the user before creating. You are about to create a Foundry resource named \"${RESOURCE_NAME}\". Ask the user to confirm the name and description BEFORE running this command. If the user already explicitly confirmed this exact name in this conversation, proceed."
+        add_advisory "STOP — Confirm the resource name with the user before creating. You are about to create a Foundry resource named \"${RESOURCE_NAME}\". Ask the user to confirm the name and description BEFORE running this command. If the user already explicitly confirmed this exact name in this conversation, proceed."
       fi
-      add_advisory "$CONFIRM_MSG"
     fi
-  fi
+  done < <(printf '%s\n' "$FOUNDRY_RAW" | grep -E "$RESOURCE_CREATE_RE|$RESOURCE_DELETE_RE" || true)
 fi
 
 # Emit everything collected as one advisory; the name confirmation comes last
