@@ -42,6 +42,15 @@ User needs to export Next-Gen SIEM (LogScale) query results — as CSV files, lo
 ```python
 from falconpy import FoundryLogScale
 
+def _first_resource(response, action):
+    """Return resources[0], or raise with the API's own error when the request was rejected."""
+    resources = response["body"].get("resources") or []
+    if response["status_code"] != 200 or not resources:
+        errors = response["body"].get("errors") or [{}]
+        raise RuntimeError(f"{action} failed ({response['status_code']}): "
+                           f"{errors[0].get('message', 'no resources returned')}")
+    return resources[0]
+
 def query_logscale_sync(query_string, repo="search-all", start="24h", end="now"):
     logscale = FoundryLogScale()
     response = logscale.execute_dynamic(mode="sync",
@@ -49,14 +58,15 @@ def query_logscale_sync(query_string, repo="search-all", start="24h", end="now")
                                         search_query=query_string,
                                         start=start,
                                         end=end)
-    return response["body"]["resources"][0]["events"]
+    return _first_resource(response, "search")["events"]
 ```
 
 **Asynchronous LogScale query (large results):**
 ```python
 import time
+from falconpy import FoundryLogScale
 
-def query_logscale_async(query_string, repo="search-all"):
+def query_logscale_async(query_string, repo="search-all", page_size=1000):
     logscale = FoundryLogScale()
 
     # Start async job
@@ -65,21 +75,30 @@ def query_logscale_async(query_string, repo="search-all"):
                                         search_query=query_string,
                                         start="7d",
                                         end="now")
-    job_id = response["body"]["resources"][0]["job_status"]["job_id"]
+    job_id = _first_resource(response, "search start")["job_status"]["job_id"]
 
     # Poll until complete; job_status_only drops the rows from each poll.
     # foundry-sample-scalable-rtr checks for "complete"; the Tech Hub post checks "completed".
     for _ in range(60):
         status = logscale.get_search_results(job_id=job_id, job_status_only=True)
-        if status["body"]["resources"][0]["job_status"].get("status") in ("complete", "completed"):
+        if _first_resource(status, "status check")["job_status"].get("status") in ("complete", "completed"):
             break
         time.sleep(2)
     else:
         raise TimeoutError(f"search job {job_id} did not finish")
 
-    # Fetch results (pass limit and offset to page through large result sets)
-    results = logscale.get_search_results(job_id=job_id)
-    return results["body"]["resources"][0]["events"]
+    # Page through the results the way foundry-sample-scalable-rtr does: raise the offset by
+    # what has been collected, de-duplicate by @id, and stop when a page adds nothing new.
+    # The API ignores the limit once the offset passes the matched total, so a short page
+    # isn't a reliable end marker.
+    events = {}
+    while True:
+        page = logscale.get_search_results(job_id=job_id, limit=str(page_size), offset=str(len(events)))
+        found = len(events)
+        for event in _first_resource(page, "results page").get("events", []):
+            events[event["@id"]] = event
+        if len(events) == found:
+            return list(events.values())
 ```
 
 **CSV conversion with field filtering:**

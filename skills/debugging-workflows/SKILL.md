@@ -229,7 +229,7 @@ active_profile: ci-profile
 
 ### Command Hangs Waiting for Input
 
-Add `--no-prompt` to every command except `apps list`, `apps list-deployments`, `ui extensions list-sockets`, `login`, and `version`, which reject it (`apps delete` also needs `--force-delete`). Provide all required flags explicitly — run `foundry <command> --help` to identify them.
+Add `--no-prompt` to every command whose `--help` lists it. `apps list`, `apps list-deployments`, `ui extensions list-sockets`, `login`, `version`, `completion`, and `help` don't (`apps delete` also needs `--force-delete`). Provide all required flags explicitly — run `foundry <command> --help` to identify them.
 
 ## Common Issue Patterns
 
