@@ -44,7 +44,11 @@ BUNDLE_REF=""
 # Deliberately excluded: hooks/ (Codex discovers hooks/hooks.json and would run
 # Claude-contract hooks unvalidated), .claude-plugin/ and the root plugin.json
 # (one plugin root per archive, and only the Codex manifest is needed here).
-BUNDLE_PATHS=(.codex-plugin assets skills use-cases requirements.txt LICENSE README.md)
+#
+# The three scripts/ files are the Python launcher api-integrations tells users
+# to run (<plugin-root>/scripts/python.sh) and the two scripts it sources or calls.
+LAUNCHER_PATHS=(scripts/python.sh scripts/python-detect.sh scripts/setup-python-venv.sh)
+BUNDLE_PATHS=(.codex-plugin assets skills use-cases requirements.txt LICENSE README.md "${LAUNCHER_PATHS[@]}")
 
 # Argument parsing
 while [[ $# -gt 0 ]]; do
@@ -238,9 +242,9 @@ PY
 
   # Runtime dependencies that no markdown link points at, so the link check above
   # cannot see them. requirements.txt is named inside a shell snippet; use-cases is
-  # globbed at runtime by development-workflow.
+  # globbed at runtime by development-workflow; the launcher is named in a snippet.
   local dep
-  for dep in requirements.txt use-cases; do
+  for dep in requirements.txt use-cases "${LAUNCHER_PATHS[@]}"; do
     if [[ -e "$work/$dep" ]]; then
       printf "${GREEN}✓${RESET} %s present (referenced at runtime, not by a link)\n" "$dep"
     else
