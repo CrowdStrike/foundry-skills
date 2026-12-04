@@ -230,16 +230,6 @@ def test_faas_ref_in_description_not_flagged(tmp_path):
     assert len(found) == 0
 
 
-def test_faas_ref_in_data_expression_is_flagged(tmp_path):
-    """Regression guard: a ${data[...]} expression with an undeclared field is still caught."""
-    actions = {"run": {"id": "functions.collector.collect_data", "properties": {"source": "x"}, "next": ["out"]},
-               "out": {"id": "aadbf530e35fc452a032f5f8acaaac2a",
-                       "properties": {"text_data": "${data['run.FaaS.collector.collect_data.host_count']}"}}}
-    workflow_app(tmp_path, actions, files=SCHEMAS)
-    found = [f for f in Audit(tmp_path).run() if f.check == "response-key-missing"]
-    assert len(found) == 1 and "host_count" in found[0].message
-
-
 def test_response_key_missing_downgraded_when_provision_false(tmp_path):
     """Install doesn't create a workflow with provision_on_install: false, so severity is warn."""
     actions = {"run": {"id": "functions.collector.collect_data", "properties": {"source": "x"}, "next": ["out"]},

@@ -8,6 +8,7 @@ No network or credentials needed; tests read skill files directly.
 import os
 import re
 
+import pytest
 import yaml
 
 _ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -1109,10 +1110,30 @@ class TestResponseSchemaMismatch:
         assert "contains unknown variable" in content
         assert "response_schema.json" in content
 
-    def test_fix_includes_release_step(self):
-        content = _read_skill(self.REF)
-        assert "release" in content.lower(), "fix must say deploy AND release"
-        assert "redeploy, and retry install" not in content
+    # Both references give the same recovery, so check them together.
+    FIX_REFS = (REF, "skills/workflows-development/references/response-schema-install-blocker.md")
+
+    def _fix_steps(self, path):
+        """The numbered steps under a reference's ### Fix heading, in order."""
+        section = _read_skill(path).split("### Fix", 1)[1].split("\n#", 1)[0]
+        return re.findall(r"^\d+\.\s+(.+)$", section, re.M)
+
+    @pytest.mark.parametrize("path", FIX_REFS)
+    def test_fix_releases_before_installing(self, path):
+        """Install uses the released version, so a deploy alone reinstalls the broken release."""
+        steps = self._fix_steps(path)
+        # The action each step tells you to take, not a passing mention ("what install uses").
+        release = next((i for i, s in enumerate(steps) if re.search(r"\band release\b|\brelease the\b", s, re.I)), None)
+        install = next((i for i, s in enumerate(steps) if re.search(r"\b(?:then )?(?:un)?install (?:or update to )?the new release\b", s, re.I)), None)
+        assert release is not None, f"{path}: no Fix step releases the fix"
+        assert install is not None, f"{path}: no Fix step installs the new release"
+        assert release < install, f"{path}: Fix must release before it installs"
+
+    @pytest.mark.parametrize("path", FIX_REFS)
+    def test_stuck_install_uninstalls_first(self, path):
+        """The App Catalog has no retry for a failed install, so the app has to be uninstalled."""
+        step = next((s for s in self._fix_steps(path) if "Install Failed" in s), "")
+        assert "uninstall" in step.lower(), f"{path}: Fix doesn't say to uninstall an app stuck in Install Failed"
 
     def test_no_unverifiable_claims(self):
         content = _read_skill(self.REF)
