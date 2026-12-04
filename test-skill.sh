@@ -66,6 +66,8 @@ while [[ $# -gt 0 ]]; do
   esac
 done
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
+# shellcheck source=hooks/manual-structure.sh
+source "$SCRIPT_DIR/hooks/manual-structure.sh"
 RESULT_SCHEMA=$(cat "$SCRIPT_DIR/test-result-schema.json")
 
 PROMPT="Create a Falcon Foundry app for me that has an Okta API integration with openapi. Share its listusers endpoint with Falcon Fusion SOAR. Then, create a workflow that can be run on-demand to email or print the list of users. Finally, create a UI extension that calls the listusers endpoint and displays the results. Pick a reasonable app name and proceed without asking me any questions.
@@ -497,8 +499,12 @@ for m in re.finditer(r'\{[^{}]*(?:\{[^{}]*\}[^{}]*)*(?:\[[^\[\]]*(?:\[[^\[\]]*\]
 
   # Check for manual mkdir of app structure
   MANUAL_MKDIR=false
+  MANUAL=""
   if [ -s "$TOOLS_FILE" ]; then
-    if grep -qE 'mkdir[^;&|]*(api-integrations|workflows|functions|collections|ui/)' "$TOOLS_FILE" 2>/dev/null; then
+    MANUAL=$(manual_structure < "$TOOLS_FILE" 2>/dev/null || true)
+  fi
+  if [ -n "$MANUAL" ]; then
+    if grep -qx mkdir <<< "$MANUAL"; then
       echo "  ❌ Used mkdir for app structure (should use Foundry CLI)"
       MANUAL_MKDIR=true
     fi
@@ -509,8 +515,8 @@ for m in re.finditer(r'\{[^{}]*(?:\{[^{}]*\}[^{}]*)*(?:\[[^\[\]]*(?:\[[^\[\]]*\]
 
   # Check for manual manifest.yml creation
   MANUAL_MANIFEST=false
-  if [ -s "$TOOLS_FILE" ]; then
-    if grep -qE 'touch manifest\.yml|echo.*>.*manifest\.yml|cat.*>.*manifest\.yml' "$TOOLS_FILE" 2>/dev/null; then
+  if [ -n "$MANUAL" ]; then
+    if grep -qx manifest <<< "$MANUAL"; then
       echo "  ❌ Manually created manifest.yml (should use Foundry CLI)"
       MANUAL_MANIFEST=true
     fi
@@ -792,8 +798,9 @@ for i in $(seq 1 $RUNS); do
     grep -qi "foundry apps init" "$TEXT_FILE" "$TOOLS_FILE" 2>/dev/null && AP_COUNT=$((AP_COUNT + 1))
     grep -qi "switching.*oauth\|changed.*auth\|switch.*clientCredentials" "$TEXT_FILE" 2>/dev/null && AP_COUNT=$((AP_COUNT + 1))
     grep -qi "replace.*subdomain\|replace.*your-org\|replace.*okta\.com.*with" "$TEXT_FILE" 2>/dev/null && AP_COUNT=$((AP_COUNT + 1))
-    grep -qE 'mkdir[^;&|]*(api-integrations|workflows|functions|collections|ui/)' "$TOOLS_FILE" 2>/dev/null && AP_COUNT=$((AP_COUNT + 1))
-    grep -qE 'touch manifest\.yml|echo.*>.*manifest\.yml|cat.*>.*manifest\.yml' "$TOOLS_FILE" 2>/dev/null && AP_COUNT=$((AP_COUNT + 1))
+    MANUAL=$(manual_structure < "$TOOLS_FILE" 2>/dev/null || true)
+    grep -qx mkdir <<< "$MANUAL" && AP_COUNT=$((AP_COUNT + 1))
+    grep -qx manifest <<< "$MANUAL" && AP_COUNT=$((AP_COUNT + 1))
   fi
   # Count spec file reads as anti-pattern (token waste)
   SPEC_READ_COUNT=$(grep '"type":"assistant"' "$LOG_FILE" 2>/dev/null | \

@@ -37,6 +37,12 @@ class TestNGSIEMQueryRecipe:
         assert "Class Disambiguation" in content
         assert "ingest_data" in content, "must name FoundryLogScale's ingestion method"
 
+    def test_foundry_logscale_search_methods_listed(self):
+        """FalconPy's FoundryLogScale has execute and execute_dynamic; the class note lists them."""
+        content = _read_skill(self.SKILL)
+        assert "does NOT have the search methods" not in content
+        assert "`execute`" in content and "execute_dynamic" in content
+
     def test_search_all_repository_documented(self):
         """Must document 'search-all' as the required repository value."""
         content = _read_skill(self.SKILL)
@@ -1295,6 +1301,13 @@ class TestAppAudit:
         documented = set(re.findall(r"^\| `([a-z-]+)` \|", _read_skill(self.SKILL), re.M))
         assert emitted == documented
 
+    def test_security_ci_example_runs_a_script_that_exists(self):
+        examples = _read_skill("skills/security-patterns/references/security-examples.md")
+        scripts = set(re.findall(r"python scripts/(\w+\.py)", examples))
+        assert scripts, "the CI example stopped running a bundled script"
+        for name in scripts:
+            assert os.path.exists(os.path.join(os.path.dirname(self.SCRIPT), name)), name
+
 
 # ── Scope allowlist (security-patterns) ─────────────────────────────────────
 
@@ -1304,8 +1317,10 @@ class TestScopeAllowlist:
 
     ALLOWLIST = "skills/security-patterns/references/scope-allowlist.md"
     SCOPE = re.compile(r"`([a-z][a-z0-9-]+:(?:read|write))`|^\s*-\s+\"?([a-z][a-z0-9-]+:(?:read|write))\"?\s*(?:#|$)", re.M)
-    # Names the skills mention only to say they are wrong.
-    NOT_DECLARED = {"hosts:read"}
+    # The names in `foundry auth scopes add --scopes "a:read,b:write"`
+    SCOPES_FLAG = re.compile(r"--scopes[= ]+[\"']?([a-z0-9:,-]+)")
+    # A name a skill mentions only to say it's wrong, and the one sentence that does.
+    NOT_DECLARED = {"hosts:read": "skills/functions-falcon-api/SKILL.md"}
 
     def _allowlist_section(self, heading):
         content = _read_skill(self.ALLOWLIST)
@@ -1320,10 +1335,11 @@ class TestScopeAllowlist:
         return set(re.findall(r"`([a-z0-9-]+:(?:read|write))`", self._allowlist_section("Artifact scopes Foundry adds itself")))
 
     def _skill_files(self):
-        for base, _, files in os.walk(os.path.join(_ROOT, "skills")):
-            for name in files:
-                if name.endswith(".md"):
-                    yield os.path.join(base, name)
+        for top in ("skills", "use-cases"):
+            for base, _, files in os.walk(os.path.join(_ROOT, top)):
+                for name in files:
+                    if name.endswith(".md"):
+                        yield os.path.join(base, name)
         yield os.path.join(_ROOT, "AGENTS.md")
 
     def test_allowlist_count_matches_heading(self):
@@ -1340,17 +1356,21 @@ class TestScopeAllowlist:
         assert "content-update:read" not in self._allowed(), "validate rejects it; the allowlisted name is content-update-policies:read"
         assert "content-update-policies:read" in self._allowed()
 
-    def test_every_scope_named_in_skills_validates(self):
-        known = self._allowed() | self._artifact() | self.NOT_DECLARED
+    def test_every_scope_named_in_skills_and_use_cases_validates(self):
+        known = self._allowed() | self._artifact()
         unknown = {}
         for path in self._skill_files():
             if path.endswith("scope-allowlist.md"):
                 continue
             with open(path, encoding="utf-8") as f:
-                for match in self.SCOPE.finditer(f.read()):
-                    scope = match.group(1) or match.group(2)
-                    if scope not in known:
-                        unknown.setdefault(scope, os.path.relpath(path, _ROOT))
+                text = f.read()
+            relpath = os.path.relpath(path, _ROOT)
+            named = [m.group(1) or m.group(2) for m in self.SCOPE.finditer(text)]
+            for flag in self.SCOPES_FLAG.finditer(text):
+                named += [name for name in flag.group(1).split(",") if ":" in name]
+            for scope in named:
+                if scope not in known and self.NOT_DECLARED.get(scope) != relpath:
+                    unknown.setdefault(scope, relpath)
         assert not unknown, f"not on the scope allowlist, so validate rejects them: {unknown}"
 
 
@@ -1384,8 +1404,10 @@ class TestCli213Scopes:
             assert field in allowlist, f"--json prints {field}; agents need it to tell subscription from allowlist"
 
     def test_scopes_list_not_listed_as_rejecting_no_prompt(self):
-        line = next(l for l in _read_skill(self.WORKFLOW).splitlines() if "These reject it and fail with `unknown flag`" in l)
+        line = next(l for l in _read_skill(self.WORKFLOW).splitlines() if "`apps list-deployments`" in l and "`list-sockets`" in l.replace("ui extensions list-sockets", "`list-sockets`"))
         assert "auth scopes list" not in line, "2.1.3's auth scopes list accepts --no-prompt"
+        for command in ("completion", "help"):
+            assert f"`{command}`" in line, f"the CLI's built-in {command} rejects --no-prompt"
 
     def test_older_cli_upgrades_before_hand_editing(self):
         content = _read_skill(self.SECURITY)
@@ -1490,3 +1512,24 @@ class TestOutsideWorkflows:
         assert "<definition-id>" in section
         assert not re.search(r"\bid: [0-9a-f]{32}\b", section), "a copied ID only works in the CID it came from"
         assert "from that output, not from this example" in section
+
+
+# ── UI extension sockets (ui-development, CLI guard) ────────────────────────
+
+class TestExtensionSockets:
+    """The CLI guard and the ui-development socket table list the same socket IDs."""
+
+    SKILL = "skills/ui-development/SKILL.md"
+    GUARD = os.path.join(_ROOT, "hooks", "foundry-cli-guard.sh")
+
+    def test_guard_and_skill_list_the_same_sockets(self):
+        table = set(re.findall(r"^\| [^|]+ \| `([a-z.-]+)` \|", _read_skill(self.SKILL), re.M))
+        with open(self.GUARD, encoding="utf-8") as f:
+            guard = set(re.search(r'VALID_SOCKETS="([^"]+)"', f.read()).group(1).split())
+        assert table and table == guard
+
+    def test_use_cases_pass_socket_ids(self):
+        for name in sorted(os.listdir(os.path.join(_ROOT, "use-cases"))):
+            content = _read_skill(os.path.join("use-cases", name))
+            for value in re.findall(r'--sockets "([^"]+)"', content):
+                assert " " not in value, f"use-cases/{name} passes a display name to --sockets: {value}"

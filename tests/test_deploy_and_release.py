@@ -170,3 +170,17 @@ def test_release_failure_is_reported(app_root):
     cli = FakeCLI([table([("bbb", "v1.0.0-pre-release", "🟢 Successful")])],
                   release=(1, "Error: release failed"))
     assert dr.main(["--change-log", "x"], runner=cli) == 1
+
+
+
+def test_default_timeout_fits_one_shell_command(app_root, monkeypatch):
+    """Assistants cap one shell command at 600 s; the script stops waiting first so exit 3 prints."""
+    waited = {}
+
+    def fake_wait(_runner, _version, timeout, _interval):
+        waited["timeout"] = timeout
+        return "bbb", "In progress"
+
+    monkeypatch.setattr(dr, "wait_for", fake_wait)
+    assert dr.main(["--change-log", "x"], runner=FakeCLI([])) == 3
+    assert waited["timeout"] < 600

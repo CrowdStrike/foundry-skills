@@ -93,6 +93,13 @@ case "$HOOK_EVENT" in
     USER_PROMPT=$(echo "$INPUT" | jq -r '.prompt // .user_prompt // empty')
     PROMPT_LOWER=$(echo "$USER_PROMPT" | tr '[:upper:]' '[:lower:]')
 
+    # Every noun, CLI command, and skill phrase below contains one of these
+    # words, so a prompt without them can't match.
+    case "$PROMPT_LOWER" in
+      *foundry*|*falcon*|*crowdstrike*) ;;
+      *) exit 0 ;;
+    esac
+
     FOUNDRY_MATCH=false
 
     # Require an action verb + Foundry noun to detect real development intent.
@@ -101,7 +108,7 @@ case "$HOOK_EVENT" in
     # fixes one thing and mentions Falcon Foundry later in the sentence doesn't match,
     # while "connect the OpenRouter API to a Foundry app" still does.
     VERBS="create|build|set up|make|need|want|write|connect|deploy|release|scaffold|add|update|fix|debug|configure|audit|review|scan"
-    NOUNS="foundry app|foundry function|foundry collection|foundry workflow|foundry ui|foundry page|foundry api|falcon foundry|falcon app|crowdstrike app|foundry extension|foundry agent|foundry knowledge base"
+    NOUNS="foundry app|foundry function|foundry collection|foundry workflow|foundry ui|foundry page|foundry api|falcon foundry|falcon app|crowdstrike app|foundry extension|foundry agent|foundry knowledge base|foundry rtr script|foundry saved search"
     GAP="([[:space:]]+[^[:space:]]+){0,5}[[:space:]]+"
 
     if echo "$PROMPT_LOWER" | grep -qE "\b(${VERBS})\b${GAP}(${NOUNS})"; then
@@ -119,14 +126,13 @@ case "$HOOK_EVENT" in
       LOOSE_MATCH=true
     fi
 
-    # Explicit CLI commands always trigger
-    for cmd in "foundry apps create" "foundry apps deploy" "foundry apps release" \
-               "foundry apps run" "foundry login"; do
-      if echo "$PROMPT_LOWER" | grep -qF "$cmd"; then
-        FOUNDRY_MATCH=true
-        break
-      fi
-    done
+    # Explicit CLI commands always trigger: `foundry` followed by one of the
+    # CLI's commands and subcommands (CLI 2.1.3 `--help`). tests/test_router_cli_commands.py
+    # keeps this list in step with the installed CLI.
+    CLI_COMMANDS='login|(agents|knowledge-bases|kb)[[:space:]]+(create|delete)|api-integrations[[:space:]]+(create|run|view)|apps[[:space:]]+(clone|create|delete|deploy|list|list-deployments|list-usecases|logs|release|run|sync|validate)|auth[[:space:]]+(permissions|roles|scopes)|collections[[:space:]]+create|docs[[:space:]]+(add|create)|functions[[:space:]]+(create|exec|logs|run|test)|logging[[:space:]]+configure|profile[[:space:]]+(activate|create|delete|list)|rtr-scripts[[:space:]]+(create|run)|(saved-searches|saved-search|ss)[[:space:]]+(create|delete|edit|list|upload)|ui[[:space:]]+(extensions|navigation|pages|run|set-homepage)|workflows[[:space:]]+(actions|create|executions|triggers)'
+    if echo "$PROMPT_LOWER" | grep -qE "(^|[^[:alnum:]_-])foundry[[:space:]]+(${CLI_COMMANDS})([^[:alnum:]_-]|\$)"; then
+      FOUNDRY_MATCH=true
+    fi
 
     # Explicit skill requests always trigger
     if echo "$PROMPT_LOWER" | grep -qE "(use|invoke|run) foundry (skill|plugin)"; then

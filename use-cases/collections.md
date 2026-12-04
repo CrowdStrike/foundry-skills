@@ -108,9 +108,11 @@ const falcon = new FalconApi();
 await falcon.connect();
 
 const prefs = falcon.collection({ collection: 'user_preferences' });
-await prefs.write(userId, { theme: 'dark', lastUpdated: Date.now() });
+const userId = 'user-123';
+await prefs.write(userId, { userId, theme: 'dark', lastUpdated: Date.now() });
 const data = await prefs.read(userId);
-const results = await prefs.search({ filter: "theme:'dark'" });
+// filter and sort use the schema's indexable fields (fql_name), here user_id and last_updated
+const results = await prefs.search({ filter: `user_id:'${userId}'`, sort: 'last_updated|desc', limit: 50, offset: '0' });
 await prefs.delete(userId);
 ```
 

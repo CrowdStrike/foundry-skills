@@ -133,16 +133,16 @@ The `use-cases/` directory contains real-world implementation patterns extracted
 ```bash
 # Authentication & Environment Management
 foundry login                              # OAuth-based authentication
-foundry profile list                       # Lists profiles; the first line shows the active one
-foundry profile activate --name <name>     # Switch between environments
+foundry profile list --no-prompt           # Lists profiles; the first line shows the active one
+foundry profile activate --name <name> --no-prompt  # Switch between environments
 
 # App Development Lifecycle
 foundry apps create --name "X" --no-prompt --no-git  # Create new app
-foundry apps run                           # Start full app locally in dev mode
+foundry apps run --no-prompt               # Start full app locally in dev mode
 foundry apps validate --no-prompt           # Dry-run validation (no deploy)
 foundry apps deploy --change-type Patch --change-log "msg" --no-prompt  # Deploy to cloud
 foundry apps release --change-type Patch --deployment-id <id> --notes "Release notes" --no-prompt  # Release to app catalog (notes: 10-1000 chars)
-foundry ui run                             # Local UI development server
+foundry ui run --no-prompt                 # Local UI development server
 
 # Scaffolding Commands (ALWAYS use --no-prompt)
 foundry api-integrations create --name "X" --spec path.json --no-prompt   # Create API integration

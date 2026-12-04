@@ -1,4 +1,4 @@
-"""Manifest snippets in the skills must use fields the real manifest format has.
+"""Manifest snippets in the skills and use cases must use fields the real manifest format has.
 
 Agents copy YAML blocks from the skills into manifest.yml, so an invented field
 (`csp:`, `read_only:`) or a wrong shape (a list where ui.pages is a map) ships
@@ -33,7 +33,8 @@ SKIP = "<!-- snippet-check: skip -->"
 
 def _yaml_blocks():
     files = [os.path.join(dirpath, name)
-             for dirpath, _, names in os.walk(os.path.join(_ROOT, "skills"))
+             for top in ("skills", "use-cases")
+             for dirpath, _, names in os.walk(os.path.join(_ROOT, top))
              for name in names if name.endswith(".md")]
     agents = os.path.join(_ROOT, "AGENTS.md")
     if os.path.exists(agents):
