@@ -123,7 +123,7 @@ System prompts live at `agents/<path>/system_prompt.txt`; KB files at `knowledge
 
 `model` and `tools` have **no CLI flags**. `foundry agents create` always writes `model: ""` and omits `tools`. Configuring them means editing `manifest.yml` directly.
 
-> **This is a narrow, explicit exception to the plugin-wide rule against editing `manifest.yml`** (which protects the CLI-owned `id`, `path`, `entrypoint`, schemas). Under `development-workflow`'s hand-edit rule (fields no CLI command changes) that's `model`, `tools`, `exposure` under `ai.agents[]`, a schema key naming the wrong file, and the KB rename in [knowledge-bases](references/knowledge-bases.md#changing-a-deployed-knowledge-base).
+> **This is a narrow, explicit exception to the plugin-wide rule against editing `manifest.yml`** (which protects the CLI-owned `id`, `path`, `entrypoint`, schemas). `development-workflow`'s hand-edit rule has the full list. Here it covers `model`, `tools`, and `exposure` (set at create by `--expose-*`, changed after only in the manifest), and the [KB rename](references/knowledge-bases.md#changing-a-deployed-knowledge-base).
 
 - **`model`** — **never invent a model ID** (there's no client-side list, so a made-up ID validates locally and fails server-side at deploy). Nothing supplied → leave `""` (platform default). User named one → write it verbatim and note it's only checked at deploy; don't guess a "close enough" ID. Already set → leave it.
 - **`tools`** — a list of `<type>:<reference>` strings, not validated client-side. See below.
