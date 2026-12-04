@@ -177,6 +177,9 @@ case "$HOOK_EVENT" in
     # Cursor's shell tool is Shell. Claude's is Bash.
     if [ "$TOOL_NAME" = "Bash" ] || [ "$TOOL_NAME" = "Shell" ]; then
       TOOL_INPUT=$(echo "$INPUT" | jq -r '.tool_input.command // empty')
+      SHELL_CWD=$(echo "$INPUT" | jq -r '.cwd // empty')
+      CHANGES_DIR=0
+      if printf '%s' "$TOOL_INPUT" | grep -qE '(^|[;&|(`[:space:]])(cd|pushd)([[:space:]]|$)'; then CHANGES_DIR=1; fi
       # Mask quoted text and heredocs without changing offsets, then locate
       # actual Foundry commands and their --spec flags. Looking for a substring
       # in the whole shell input can rewrite a file mentioned in a commit message.
@@ -193,10 +196,21 @@ case "$HOOK_EVENT" in
             *) SPEC_FILE=${SPEC_FILE//\\ / } ;;
           esac
         fi
+        # Find the adapt script relative to the plugin root
+        PLUGIN_ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+        ADAPT_SCRIPT="$PLUGIN_ROOT/skills/api-integrations/scripts/adapt_spec_for_foundry.py"
+        if [ -n "$SPEC_FILE" ] && [ "${SPEC_FILE#/}" = "$SPEC_FILE" ]; then
+          # A relative path resolves against the shell's directory, which the host
+          # reports as .cwd; an earlier Bash call may have left it somewhere else.
+          if [ -n "$SHELL_CWD" ] && [ -d "$SHELL_CWD" ]; then SPEC_FILE="$SHELL_CWD/$SPEC_FILE"; fi
+          # A cd or pushd in the same command changes the directory before foundry
+          # runs, so the file at that path here may not be the one being imported.
+          if [ "$CHANGES_DIR" = 1 ]; then
+            emit_advisory "PreToolUse" "This command changes directory before running foundry api-integrations create, so the OpenAPI spec wasn't adapted automatically. Adapt it first with ${PLUGIN_ROOT}/scripts/python.sh ${ADAPT_SCRIPT} <path to the spec>, or pass --spec an absolute path."
+            exit 0
+          fi
+        fi
         if [ -n "$SPEC_FILE" ] && [ -f "$SPEC_FILE" ]; then
-          # Find the adapt script relative to the plugin root
-          PLUGIN_ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-          ADAPT_SCRIPT="$PLUGIN_ROOT/skills/api-integrations/scripts/adapt_spec_for_foundry.py"
 
           # Swagger 2.0 needs converting to a new file, and an npx download can't
           # finish inside this hook's timeout. Send it back to run the adapter first.

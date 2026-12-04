@@ -450,6 +450,48 @@ OUTPUT=$(run_hook "$HOOK" "$JSON")
 assert_contains "$OUTPUT" "automatically fixed" "3.7d quoted OpenAPI 3.0 path → auto-adapted"
 assert_not_contains "$(cat "${TEST_SPEC_PREFIX}-3-7d.yaml")" "default: example.com" "3.7d quoted spec was actually modified"
 
+# 3.7i-k — relative --spec paths resolve against the shell's cwd, and a cd in the
+# same command means the hook can't tell which file foundry will import.
+CWD_SPEC_DIR="$TEST_TMP_DIR/cwd-spec"
+mkdir -p "$CWD_SPEC_DIR/app"
+write_fixable_spec() {
+  cat > "$1" <<'EOF'
+openapi: "3.0.0"
+info:
+  title: Test
+  version: "1.0"
+servers:
+  - url: "{domain}"
+    variables:
+      domain:
+        default: "example.com"
+paths: {}
+EOF
+}
+write_fixable_spec "$CWD_SPEC_DIR/api.yaml"
+JSON=$(jq -n --arg cmd "foundry api-integrations create --name X --spec api.yaml --no-prompt" --arg cwd "$CWD_SPEC_DIR" \
+  '{hook_event_name: "PreToolUse", tool_name: "Bash", cwd: $cwd, tool_input: {command: $cmd}}')
+OUTPUT=$(run_hook "$HOOK" "$JSON")
+assert_contains "$OUTPUT" "automatically fixed" "3.7i relative spec resolves against the input cwd → auto-adapted"
+assert_not_contains "$(cat "$CWD_SPEC_DIR/api.yaml")" "default: example.com" "3.7i spec in the input cwd was modified"
+
+write_fixable_spec "$CWD_SPEC_DIR/api.yaml"
+write_fixable_spec "$CWD_SPEC_DIR/app/api.yaml"
+BEFORE_OUTER=$(cat "$CWD_SPEC_DIR/api.yaml")
+BEFORE_INNER=$(cat "$CWD_SPEC_DIR/app/api.yaml")
+JSON=$(jq -n --arg cmd "cd app && foundry api-integrations create --name X --spec api.yaml --no-prompt" --arg cwd "$CWD_SPEC_DIR" \
+  '{hook_event_name: "PreToolUse", tool_name: "Bash", cwd: $cwd, tool_input: {command: $cmd}}')
+OUTPUT=$(run_hook "$HOOK" "$JSON")
+assert_contains "$OUTPUT" "wasn't adapted automatically" "3.7j cd before create with a relative spec → advise, don't rewrite"
+assert_equal "$(cat "$CWD_SPEC_DIR/api.yaml")" "$BEFORE_OUTER" "3.7j same-named spec in the starting directory is untouched"
+assert_equal "$(cat "$CWD_SPEC_DIR/app/api.yaml")" "$BEFORE_INNER" "3.7j spec in the target directory is untouched"
+
+JSON=$(jq -n --arg cmd "cd app && foundry api-integrations create --name X --spec $CWD_SPEC_DIR/app/api.yaml --no-prompt" --arg cwd "$CWD_SPEC_DIR" \
+  '{hook_event_name: "PreToolUse", tool_name: "Bash", cwd: $cwd, tool_input: {command: $cmd}}')
+OUTPUT=$(run_hook "$HOOK" "$JSON")
+assert_contains "$OUTPUT" "automatically fixed" "3.7k cd before create with an absolute spec → still auto-adapted"
+assert_equal "$(cat "$CWD_SPEC_DIR/api.yaml")" "$BEFORE_OUTER" "3.7k only the named absolute spec is modified"
+
 # A quoted example is not an invocation; the hook must not rewrite its spec.
 cat > "${TEST_SPEC_PREFIX}-3-7e.json" <<'EOF'
 {"openapi":"3.0.0","info":{"title":"Test","version":"1"},"servers":[{"url":"https://{host}","variables":{"host":{"default":"example.com"}}}],"paths":{}}
