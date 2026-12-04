@@ -145,7 +145,7 @@ Deployment is two-phase: validation (manifest + schemas) then artifact build. Us
 
 ### Confirm a Fix Is in the Built Bundle
 
-When a released UI fix doesn't show, don't diagnose it from the running app alone. Grep the built bundle, the directory the page's or extension's `path` names in `manifest.yml` (`src/dist` or `dist`; samples use both), for the change (a literal string, new token, or renamed symbol), or run `foundry apps deploy --diff-only --no-prompt` before deploying and check that new `dist/assets` files are listed. If it isn't there, the deploy shipped the previous build: deploy uploads `dist/` as it is and never builds, so run `npm run build` in that UI directory, then deploy and release again (see **Deploy never builds a UI** in `development-workflow`'s `references/advanced-patterns.md`). If it is there, hard-refresh the console before suspecting the release. This applies to UI only; functions have no `dist`.
+When a released UI fix doesn't show, grep the built bundle directory (`dist/`) for the change, or run `foundry apps deploy --diff-only --no-prompt` and check that new `dist/assets` files are listed. If it isn't there, deploy shipped the previous build: run `npm run build` in that UI directory, then deploy and release again (see **Deploy never builds a UI** in `development-workflow`'s `references/advanced-patterns.md`). If it is there, hard-refresh the console. This applies to UI only; functions have no `dist`.
 
 ## CLI Troubleshooting
 
@@ -170,11 +170,11 @@ foundry login                                    # Re-authenticate
 
 **Check the token cache write first — it is the usual cause and it is not a network problem.**
 
-The CLI keeps its short-lived access token in `~/.config/foundry/token.json`, separate from the credentials in `configuration.yml`. The token lasts about 30 minutes, and the next tenant command after it expires writes a fresh one back to that file. That write is expected and is the safer design: a rotating 30-minute token beats a long-lived one, and keeping it out of the workspace means it never gets committed.
+The CLI keeps its access token in `~/.config/foundry/token.json`, separate from credentials in `configuration.yml`. The token lasts ~30 minutes; the next tenant command after expiry writes a fresh one. That write is expected — a rotating token is safer than a long-lived one, and keeping it out of the workspace prevents accidental commits.
 
 Assistants that confine writes to the workspace are denied that write, and the CLI reports only `connection issue` — the symptom, not the cause. Since a session usually begins with an already-expired token, this appears within the first few seconds, not after half an hour.
 
-Fix: **request write access to `~/.config/foundry/` and retry the same command.** Say why — the CLI is refreshing its own token cache — and treat it as a routine low-risk escalation rather than a blocker. Do not ask the user to relaunch their assistant, and do not rewrite the profile, redirect the config path into the workspace, or copy credentials; those hide working credentials instead of granting the one needed write.
+Fix: **request write access to `~/.config/foundry/` and retry the same command.** The CLI is refreshing its token cache — routine, low-risk. Do not rewrite the profile, redirect the config path, or copy credentials.
 
 If the write succeeds and tenant commands still fail, then treat it as network: ask the user to run the command in their own terminal, and if it works there, request unsandboxed network access and retry once.
 
@@ -256,12 +256,17 @@ Add `--no-prompt` to every command whose `--help` lists it. `apps list`, `apps l
 | Data not appearing after writes | Schema mismatch or missing error check | Verify field names/enums match schema exactly; check `result?.errors?.length` after writes |
 | Dialog white background in dark mode | Older falcon-shoelace or a custom panel (0.4.0 dialogs follow the theme) | Set `--sl-panel-background-color: var(--ground-floor)` on the element |
 | App install fails with no detail | Workflow CEL expression error | Test API integration in console, then inspect workflow editor for errors |
+| App install fails with `Install failed`, distributor log shows `contains unknown variable` | Undeclared `response_schema` property | [Response Schema Mismatch](references/response-schema-mismatch.md) — deploy **and release** the fix |
 | Releases stuck "In progress", or `(409). app cannot be updated from an "Updating" state` | A release whose install-time update failed (often a workflow data pill error deploy didn't catch), with later releases stalled behind it | Stop retrying; open a CrowdStrike support ticket (app_id + deployment id + CID + region + time). To keep shipping, deploy a new app (Jammed Release Pipeline below) |
 | Console errors `deserializeSitemap`/`loadSitemapFromLegacy` + `/api2/uilogging 400` | Falcon console shell (`maverick.js`), not your app | Ignore; non-fatal (the console falls back to its default navigation). Nothing in the app causes or fixes it |
 
 ## Debugging App Install Failures
 
-When an app fails to install with no useful error, isolate by component in the console: test the API integration directly first, rule out static UI files, then open the workflow in Falcon Fusion SOAR — its editor surfaces CEL/variable errors the install API doesn't. A node calling the app's own function that asks for a Store plugin or subscription means its `workflow_integration` never registered. Worked example + steps: [references/install-and-visual-debugging.md](references/install-and-visual-debugging.md).
+When an app fails to install with no useful error, isolate by component: test the API integration directly, rule out static UI files, then open the workflow in Falcon Fusion SOAR — its editor surfaces CEL/variable errors the install API doesn't. Worked example + steps: [references/install-and-visual-debugging.md](references/install-and-visual-debugging.md).
+
+### Function Output Schema Mismatch
+
+A workflow referencing a function output field that isn't declared in `response_schema.json` blocks install with `contains unknown variable`. Full diagnosis, fix sequence, and detection: [references/response-schema-mismatch.md](references/response-schema-mismatch.md).
 
 ## Visual Debugging with Screenshots
 
@@ -288,7 +293,7 @@ Don't restore `manifest.yml` from git (`git checkout manifest.yml`) after a depl
 
 ### Jammed Release Pipeline
 
-One release whose install-time update fails can jam the pipeline: it stays "In progress", and every later release stalls behind it, even after the cause is fixed. A common trigger is a workflow error deploy doesn't catch, such as `property "input" contains unknown variable "<action>.response"`; a Minor or Patch release updates installed apps automatically, that update fails, and the release never finishes. Before releasing a changed workflow, open it in the Falcon Fusion SOAR editor (or App manager **Show errors**) and fix any reported errors. The queue cannot be cleared from the CLI — it needs a CrowdStrike support ticket (force-uninstall / clear the release queue). Don't retry releases blindly once one is stuck. To keep shipping meanwhile, deploy it as a new app (step 2 of Reserved Names and Re-Provisioning in `development-workflow`'s `references/advanced-patterns.md`). The stuck app still holds the old name, so reusing it fails with `an app with the provided name already exists`, and the new app has to be installed again, its install settings entered again, and its collections start empty, so tell the user first. For the support ticket, give them app_id + deployment id + CID + region + approximate time. The CLI emits no trace ID even with `--verbose` — pull `meta.trace_id` from the console `/api2/...` response in the browser DevTools Network tab.
+One release whose install-time update fails can jam the pipeline: it stays "In progress", and every later release stalls behind it, even after the cause is fixed. A common trigger is a workflow error deploy doesn't catch, such as `property "input" contains unknown variable "<action>.response"` (see [Function Output Schema Mismatch](#function-output-schema-mismatch) above); a Minor or Patch release updates installed apps automatically, that update fails, and the release never finishes. Before releasing a changed workflow, open it in the Falcon Fusion SOAR editor (or App manager **Show errors**) and fix any reported errors. The queue cannot be cleared from the CLI — it needs a CrowdStrike support ticket (force-uninstall / clear the release queue). Don't retry releases blindly once one is stuck. To keep shipping meanwhile, deploy it as a new app (step 2 of Reserved Names and Re-Provisioning in `development-workflow`'s `references/advanced-patterns.md`). The stuck app still holds the old name, so reusing it fails with `an app with the provided name already exists`, and the new app has to be installed again, its install settings entered again, and its collections start empty, so tell the user first. For the support ticket, give them app_id + deployment id + CID + region + approximate time. The CLI emits no trace ID even with `--verbose` — pull `meta.trace_id` from the console `/api2/...` response in the browser DevTools Network tab.
 
 ## Pre-Escalation Checklist
 
