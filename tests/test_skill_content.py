@@ -1281,6 +1281,52 @@ class TestRbacWiring:
             assert "Do NOT `git checkout manifest.yml`" in _read_skill(path), path
 
 
+class TestReservedNames:
+    """One rule for re-provisioning: a deployed artifact's name stays reserved in its app_id."""
+
+    SKILL = "skills/development-workflow/SKILL.md"
+    PATTERNS = "skills/development-workflow/references/advanced-patterns.md"
+
+    def test_rule_names_the_cases_it_applies_to(self):
+        skill = _read_skill(self.SKILL)
+        assert "Some names stay reserved" in skill and "Match the error first" in skill
+        patterns = _read_skill(self.PATTERNS)
+        section = patterns[patterns.index("## Reserved Names and Re-Provisioning"):]
+        rows = {
+            "409 name must be unique for an app": "Step 1",
+            "existed previously, but was deleted": "Step 2",
+            "Dependent artifact failed (400)": "Step 2",
+        }
+        for error, step in rows.items():
+            line = next((l for l in section.splitlines() if error in l and l.startswith("|")), None)
+            assert line and line.rstrip(" |").endswith(step), f"{error!r} should lead to {step}"
+        assert "other artifact types haven't been checked" in section
+
+    def test_install_failure_is_kept_apart_from_name_collisions(self):
+        patterns = _read_skill(self.PATTERNS)
+        section = patterns[patterns.index("## Reserved Names and Re-Provisioning"):]
+        assert "missing required subscription to use action" in section
+        assert "Don't rename the handler" in section and "`id` to `\"\"`" in section
+
+    def test_ladder_steps_and_costs(self):
+        patterns = _read_skill(self.PATTERNS)
+        section = patterns[patterns.index("## Reserved Names and Re-Provisioning"):]
+        assert "1. **New artifact name, no `id`.**" in section and "2. **New app.**" in section
+        for cost in ("installed again", "install settings entered again", "collections start empty"):
+            assert cost in section, cost
+
+    def test_recovery_sites_point_to_the_rule(self):
+        sites = [
+            "skills/debugging-workflows/SKILL.md",
+            "skills/workflows-development/SKILL.md",
+            "skills/collections-development/SKILL.md",
+            "skills/ai-agents-development/references/workflow-invocation.md",
+            "skills/ai-agents-development/references/knowledge-bases.md",
+        ]
+        for path in sites:
+            assert "Reserved Names and Re-Provisioning" in _read_skill(path), path
+
+
 # ── Auditing an existing app (app-audit) ────────────────────────────────────
 
 
@@ -1460,6 +1506,52 @@ class TestCli213Scopes:
         assert "rtr scripts ... have the same name" in paths
         entry = self._debug_row('| `ui entrypoint "<path>" must be within the app directory`')
         assert "ui-development" in entry, "restore the CLI-generated entrypoint, don't invent one"
+
+
+class TestAgentSchemaRows:
+    """The input and output schema rows describe the same file-name rule in the same terms."""
+
+    REF = "skills/ai-agents-development/references/manifest-schema.md"
+
+    def test_input_and_output_rows_say_the_same_thing(self):
+        rows = {name: line for line in _read_skill(self.REF).splitlines()
+                for name in ("input_schema", "output_schema")
+                if line.startswith(f"| {name.split('_')[0].capitalize()} schema |")}
+        assert set(rows) == {"input_schema", "output_schema"}
+        for name, line in rows.items():
+            assert f"Must be `{name}.json`" in line and "the deploy backend reads only that name" in line
+            assert "rejects any other value, or an inline schema, on every manifest load" in line, name
+            assert "CLI 2.1" not in line, f"{name}: the minimum CLI is 2.1.3, so a version caveat is stale"
+
+
+class TestActionsViewExamples:
+    """`--output-schema` and `--mock` fail when the name matches several actions, so the examples use a full name."""
+
+    SKILL = "skills/workflows-development/SKILL.md"
+
+    def test_single_result_flags_are_not_shown_with_a_broad_name(self):
+        lines = [l for l in _read_skill(self.SKILL).splitlines()
+                 if "workflows actions view" in l and ("--output-schema" in l or "--mock" in l)]
+        assert lines, "the skill stopped showing --output-schema and --mock"
+        for line in lines:
+            name = re.search(r'--name "([^"]+)"', line).group(1)
+            assert name != name.lower(), f"{name!r} looks like a search phrase, not an exact action name: {line}"
+        assert "matching exactly one action" in _read_skill(self.SKILL)
+
+
+class TestTtyErrors:
+    """`no TTY available` on a current CLI means missing flags, not an old CLI."""
+
+    REF = "skills/development-workflow/references/headless-operation.md"
+
+    def test_current_tty_error_means_missing_flags(self):
+        content = _read_skill(self.REF)
+        section = content[content.index("## TTY Errors"):content.index("## US-GOV-1")]
+        assert "no TTY available" in section and "Pass the missing values as flags" in section
+        assert "is required when --no-prompt flag is used" in section
+        assert "older than v2.0.1" in section, "the upgrade advice applies only to the old progress error"
+        old = section[section.index("could not open a new TTY"):section.index("no TTY available")]
+        assert "Upgrade" in old and "no TTY available" not in old
 
 
 # ── Workflows outside the app (live-tested on US-2) ─────────────────────────
@@ -1666,53 +1758,6 @@ class TestCliDiagnostics:
         assert "Remove those before you share a log" in content
 
 
-
-class TestReservedNames:
-    """One rule for re-provisioning: a deployed artifact's name stays reserved in its app_id."""
-
-    SKILL = "skills/development-workflow/SKILL.md"
-    PATTERNS = "skills/development-workflow/references/advanced-patterns.md"
-
-    def test_rule_names_the_cases_it_applies_to(self):
-        skill = _read_skill(self.SKILL)
-        assert "Some names stay reserved" in skill and "Match the error first" in skill
-        patterns = _read_skill(self.PATTERNS)
-        section = patterns[patterns.index("## Reserved Names and Re-Provisioning"):]
-        rows = {
-            "409 name must be unique for an app": "Step 1",
-            "existed previously, but was deleted": "Step 2",
-            "Dependent artifact failed (400)": "Step 2",
-        }
-        for error, step in rows.items():
-            line = next((l for l in section.splitlines() if error in l and l.startswith("|")), None)
-            assert line and line.rstrip(" |").endswith(step), f"{error!r} should lead to {step}"
-        assert "other artifact types haven't been checked" in section
-
-    def test_install_failure_is_kept_apart_from_name_collisions(self):
-        patterns = _read_skill(self.PATTERNS)
-        section = patterns[patterns.index("## Reserved Names and Re-Provisioning"):]
-        assert "missing required subscription to use action" in section
-        assert "Don't rename the handler" in section and "`id` to `\"\"`" in section
-
-    def test_ladder_steps_and_costs(self):
-        patterns = _read_skill(self.PATTERNS)
-        section = patterns[patterns.index("## Reserved Names and Re-Provisioning"):]
-        assert "1. **New artifact name, no `id`.**" in section and "2. **New app.**" in section
-        for cost in ("installed again", "install settings entered again", "collections start empty"):
-            assert cost in section, cost
-
-    def test_recovery_sites_point_to_the_rule(self):
-        sites = [
-            "skills/debugging-workflows/SKILL.md",
-            "skills/workflows-development/SKILL.md",
-            "skills/collections-development/SKILL.md",
-            "skills/ai-agents-development/references/workflow-invocation.md",
-            "skills/ai-agents-development/references/knowledge-bases.md",
-        ]
-        for path in sites:
-            assert "Reserved Names and Re-Provisioning" in _read_skill(path), path
-
-
 class TestChangeLogExamples:
     """`foundry apps deploy` rejects a change log under 5 characters, so a literal example must be longer."""
 
@@ -1729,49 +1774,3 @@ class TestChangeLogExamples:
                         if value != "..." and len(value) < 5:
                             too_short.append(f"{os.path.relpath(path, _ROOT)}:{lineno}: {value!r}")
         assert not too_short, f"the CLI rejects change logs under 5 characters: {too_short}"
-
-
-class TestAgentSchemaRows:
-    """The input and output schema rows describe the same file-name rule in the same terms."""
-
-    REF = "skills/ai-agents-development/references/manifest-schema.md"
-
-    def test_input_and_output_rows_say_the_same_thing(self):
-        rows = {name: line for line in _read_skill(self.REF).splitlines()
-                for name in ("input_schema", "output_schema")
-                if line.startswith(f"| {name.split('_')[0].capitalize()} schema |")}
-        assert set(rows) == {"input_schema", "output_schema"}
-        for name, line in rows.items():
-            assert f"Must be `{name}.json`" in line and "the deploy backend reads only that name" in line
-            assert "rejects any other value, or an inline schema, on every manifest load" in line, name
-            assert "CLI 2.1" not in line, f"{name}: the minimum CLI is 2.1.3, so a version caveat is stale"
-
-
-class TestActionsViewExamples:
-    """`--output-schema` and `--mock` fail when the name matches several actions, so the examples use a full name."""
-
-    SKILL = "skills/workflows-development/SKILL.md"
-
-    def test_single_result_flags_are_not_shown_with_a_broad_name(self):
-        lines = [l for l in _read_skill(self.SKILL).splitlines()
-                 if "workflows actions view" in l and ("--output-schema" in l or "--mock" in l)]
-        assert lines, "the skill stopped showing --output-schema and --mock"
-        for line in lines:
-            name = re.search(r'--name "([^"]+)"', line).group(1)
-            assert name != name.lower(), f"{name!r} looks like a search phrase, not an exact action name: {line}"
-        assert "matching exactly one action" in _read_skill(self.SKILL)
-
-
-class TestTtyErrors:
-    """`no TTY available` on a current CLI means missing flags, not an old CLI."""
-
-    REF = "skills/development-workflow/references/headless-operation.md"
-
-    def test_current_tty_error_means_missing_flags(self):
-        content = _read_skill(self.REF)
-        section = content[content.index("## TTY Errors"):content.index("## US-GOV-1")]
-        assert "no TTY available" in section and "Pass the missing values as flags" in section
-        assert "is required when --no-prompt flag is used" in section
-        assert "older than v2.0.1" in section, "the upgrade advice applies only to the old progress error"
-        old = section[section.index("could not open a new TTY"):section.index("no TTY available")]
-        assert "Upgrade" in old and "no TTY available" not in old
