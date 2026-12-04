@@ -85,6 +85,18 @@ def _actions(doc):
             yield from _actions(loop)
 
 
+def _string_leaves(node):
+    """Yield every string value from a parsed YAML document, skipping keys and comments."""
+    if isinstance(node, str):
+        yield node
+    elif isinstance(node, dict):
+        for v in node.values():
+            yield from _string_leaves(v)
+    elif isinstance(node, list):
+        for v in node:
+            yield from _string_leaves(v)
+
+
 class Audit:
     """Runs every check against one app directory."""
 
@@ -207,17 +219,25 @@ class Audit:
                          "workflows-development: Prerequisites")
             for key, action in _actions(doc):
                 self._check_function_action(rel, key, action)
-            text = (self.app / rel).read_text(encoding="utf-8", errors="ignore")
-            for fname, hname, field in sorted(set(FAAS_REF.findall(text))):
+            # Walk parsed values only — raw text scanning matches comments and descriptions.
+            # Restrict to ${data[...]} expressions where the workflow validator actually resolves fields.
+            provision = doc.get("provision_on_install")
+            severity = "error" if provision is not False else "warn"
+            refs = set()
+            for leaf in _string_leaves(doc):
+                if "${data[" in leaf:
+                    refs.update(FAAS_REF.findall(leaf))
+            for fname, hname, field in sorted(refs):
                 func, handler = self._handler(fname, hname)
                 if not handler:
-                    continue  # can't match the path to a handler, so don't guess
+                    continue
                 props = self._schema_props(func, handler, "response_schema")
                 if props is not None and field not in props:
-                    self.add("response-key-missing", "warn", rel,
+                    self.add("response-key-missing", severity, rel,
                              f"reads '{field}' from {fname}/{handler.get('name')}, but its response_schema "
-                             "doesn't declare it, so the workflow sees an empty value.",
-                             "functions-development: references/function-count-and-build-time.md")
+                             "doesn't declare that property — the app will fail to install with "
+                             "'unknown variable'. additionalProperties: true does NOT help.",
+                             "functions-development: references/code-review-checklist.md")
 
     def _check_function_action(self, rel, key, action):
         action_id = str(action.get("id") or "")

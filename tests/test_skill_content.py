@@ -1095,6 +1095,31 @@ class TestDebuggingRecovery:
         assert "deserializeSitemap" in _read_skill(self.SKILL)
 
 
+class TestResponseSchemaMismatch:
+    """Install-time response_schema mismatch: undeclared fields block install."""
+
+    SKILL = "skills/debugging-workflows/SKILL.md"
+    REF = "skills/debugging-workflows/references/response-schema-mismatch.md"
+
+    def test_heading_exists_in_skill(self):
+        assert "### Function Output Schema Mismatch" in _read_skill(self.SKILL)
+
+    def test_reference_mentions_install_failure(self):
+        content = _read_skill(self.REF)
+        assert "contains unknown variable" in content
+        assert "response_schema.json" in content
+
+    def test_fix_includes_release_step(self):
+        content = _read_skill(self.REF)
+        assert "release" in content.lower(), "fix must say deploy AND release"
+        assert "redeploy, and retry install" not in content
+
+    def test_no_unverifiable_claims(self):
+        content = _read_skill(self.REF)
+        assert "most common silent blocker" not in content
+        assert "passes CI" not in content
+
+
 class TestCollectionsSdkExamples:
     """foundry-js collections: falcon.collection() with write/read/delete/search/list.
 
