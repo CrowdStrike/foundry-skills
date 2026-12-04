@@ -181,7 +181,7 @@ foundry collections create --name "X" --schema /tmp/schema.json --no-prompt   # 
 foundry workflows create --name "X" --spec /tmp/workflow.yaml --no-prompt     # Add workflow
 foundry knowledge-bases create --name "X" --description "desc" --files /tmp/doc.md --no-prompt  # Add knowledge base
 foundry agents create --name "X" --description "desc" --system-prompt /tmp/prompt.md --expose-charlotte-chat --no-prompt  # Add AI agent
-foundry apps deploy --change-type Patch --change-log "msg" --no-prompt  # Deploy to cloud
+foundry apps deploy --change-type Patch --change-log "Describe the change" --no-prompt  # Deploy to cloud
 foundry apps release --change-type Patch --deployment-id <id> --notes "Release notes" --no-prompt  # Release to catalog
 ```
 

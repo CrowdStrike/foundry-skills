@@ -140,7 +140,7 @@ foundry profile activate --name <name> --no-prompt  # Switch between environment
 foundry apps create --name "X" --no-prompt --no-git  # Create new app
 foundry apps run --no-prompt               # Start full app locally in dev mode
 foundry apps validate --no-prompt           # Dry-run validation (no deploy)
-foundry apps deploy --change-type Patch --change-log "msg" --no-prompt  # Deploy to cloud
+foundry apps deploy --change-type Patch --change-log "Describe the change" --no-prompt  # Deploy to cloud
 foundry apps release --change-type Patch --deployment-id <id> --notes "Release notes" --no-prompt  # Release to app catalog (notes: 10-1000 chars)
 foundry ui run --no-prompt                 # Local UI development server
 

@@ -1516,10 +1516,44 @@ class TestRtrScriptsAndSavedSearches:
         content = _read_skill(self.REF)
         assert "`device_id`" in content and "`stdout`" in content
 
-    def test_saved_search_create_warns_about_the_editor(self):
+    def _commands(self, content, prefix):
+        """Each `prefix ...` shell command in the reference, with continuation lines joined."""
+        joined = re.sub(r"\\\n\s*", " ", content)
+        return [line.strip() for line in joined.splitlines() if line.strip().startswith(prefix)]
+
+    def test_saved_search_create_examples_are_runnable(self):
+        """With --no-prompt the CLI requires these flags, and a query file keeps it from opening an editor."""
+        commands = self._commands(_read_skill(self.REF), "foundry saved-searches create")
+        commands += self._commands(_read_skill("skills/development-workflow/references/advanced-patterns.md"),
+                                   "foundry saved-searches create")
+        assert commands, "the docs stopped showing a saved-searches create command"
+        for command in commands:
+            for flag in ("--query-path", "--repo", "--params", "--earliest", "--latest", "--no-prompt"):
+                assert flag in command, f"{flag} missing from: {command}"
+            if "--wf-expose" in command:
+                assert "--output-schema-path" in command, f"a shared saved search needs an output schema: {command}"
+
+    def test_rtr_create_example_passes_the_schemas_its_manifest_shows(self):
         content = _read_skill(self.REF)
-        assert "Always pass `--query-path`" in content
-        assert "--query-path" in _read_skill("skills/development-workflow/references/advanced-patterns.md")
+        commands = self._commands(content, "foundry rtr-scripts create")
+        assert commands
+        for command in commands:
+            if "--wf-expose" in command:
+                assert "--wf-input-schema" in command and "--wf-output-schema" in command, command
+        assert "input_schema: input_schema.json" in content and "output_schema: output_schema.json" in content
+
+    def test_saved_search_test_data_example_uses_a_json_array_and_the_flag(self):
+        commands = self._commands(_read_skill(self.REF), "foundry saved-searches upload")
+        assert commands
+        for command in commands:
+            assert "--test-data" in command, command
+            assert ".ndjson" not in command and "--file-path" in command, command
+
+    def test_function_example_passes_search_arguments_in_the_body(self):
+        content = _read_skill(self.REF)
+        call = content[content.index("logscale.execute("):]
+        call = call[:call.index(")") + 1]
+        assert "search_parameters=" in call and "parameters=" not in call.replace("search_parameters=", "")
 
     def test_saved_search_action_id_left_to_the_catalog(self):
         content = _read_skill(self.REF)
@@ -1538,6 +1572,7 @@ class TestAppLifecycleReference:
         assert "don't support Falcon Flight Control" in content
         assert "15 MB" in content and "Major version `1.0.0`" in content
         assert "in each CID separately" in content
+        assert "Import an App" in content, "the import limits come from a public docs page, so name it"
 
     def test_app_docs_commands_and_block(self):
         content = _read_skill(self.REF)
@@ -1549,7 +1584,8 @@ class TestAppLifecycleReference:
         content = _read_skill(self.REF)
         assert "Minor and Patch releases update installed instances automatically" in content
         assert "An update can interrupt running jobs" in content
-        assert "Uninstall keeps the data." in content
+        assert "Uninstall doesn't delete the data" in content
+        assert "don't promise that to a user" in content, "the docs don't say reinstall restores a collection's data"
 
 
 # ── Native dashboards and set-homepage (ui-development) ─────────────────────
@@ -1588,3 +1624,21 @@ class TestCliDiagnostics:
         assert "`--verbose` is the CLI's one global flag" in content
         assert "foundry logging configure --enabled --level debug --no-prompt" in content
         assert "Remove those before you share a log" in content
+
+
+class TestChangeLogExamples:
+    """`foundry apps deploy` rejects a change log under 5 characters, so a literal example must be longer."""
+
+    def test_literal_change_logs_are_long_enough(self):
+        too_short = []
+        files = [os.path.join(_ROOT, name) for name in ("AGENTS.md", "README.md")]
+        for top in ("skills", "use-cases"):
+            for base, _, names in os.walk(os.path.join(_ROOT, top)):
+                files += [os.path.join(base, n) for n in names if n.endswith(".md")]
+        for path in files:
+            with open(path, encoding="utf-8") as f:
+                for lineno, line in enumerate(f, 1):
+                    for value in re.findall(r"(?:--change-log|-c)[= ]+\"([^\"]*)\"", line):
+                        if value != "..." and len(value) < 5:
+                            too_short.append(f"{os.path.relpath(path, _ROOT)}:{lineno}: {value!r}")
+        assert not too_short, f"the CLI rejects change logs under 5 characters: {too_short}"
