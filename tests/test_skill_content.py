@@ -760,6 +760,8 @@ class TestLiveAppLessons:
         assert "Dependent artifact failed" in content
         assert "Delete the entry's `id` key" in content
         assert "sanitized new name" in content
+        assert "**Reserved Names and Re-Provisioning**" in content, \
+            "the KB recipe is an instance of the reserved-name rule"
         assert "To change a KB's files, delete and re-create it" not in content, \
             "deleting and re-creating doesn't change a deployed KB's files"
         assert "To refresh it you must re-download and overwrite" not in content
@@ -818,13 +820,25 @@ class TestLiveAppLessons:
         assert "user not authorized to access the requested capability" in _read_skill(self.SECURITY)
 
     def test_manifest_hand_edit_exceptions_agree(self):
+        """One list decides which manifest fields may be hand-edited; the other files point to it."""
         workflow = _read_skill(self.WORKFLOW)
-        assert "adding allowlisted `auth.scopes` names on a CLI older than 2.1.3" in workflow
-        assert "renaming a deployed KB" in workflow
-        with open(os.path.join(_ROOT, "AGENTS.md")) as f:
+        rule = "the CLI owns `id`, `app_id`, `path`, `entrypoint`, and request/response schemas"
+        assert rule in workflow
+        assert "only when no CLI command sets it or the CLI rejects a valid value" in workflow
+        assert "This is the one list." in workflow
+        for case in ("agent `model` and `tools`", "agent `exposure` after create", "no `agents edit`",
+                     "a handler appended to `handlers:`", "allowlisted `auth.scopes` names on a CLI older than 2.1.3",
+                     "removing declined or invalid scopes", "renaming a deployed KB", "RBAC `permissions:` keys"):
+            assert case in workflow, f"the one list is missing: {case}"
+        with open(os.path.join(_ROOT, "AGENTS.md"), encoding="utf-8") as f:
             agents_md = f.read()
-        assert "one sanctioned reason" not in agents_md
-        assert "rename a deployed knowledge base" in agents_md
+        assert "one list of manifest hand-edits" in agents_md and "`development-workflow`" in agents_md
+        for stale in ("rename a deployed knowledge base", "to remove declined or invalid scopes"):
+            assert stale not in agents_md, f"AGENTS.md repeats the list: {stale}"
+        for path in ("skills/ai-agents-development/SKILL.md", "skills/functions-development/SKILL.md",
+                     "skills/workflows-development/SKILL.md"):
+            assert "`development-workflow`'s hand-edit rule" in _read_skill(path), path
+        assert "The complete list of allowed hand-edits" not in _read_skill("skills/ai-agents-development/SKILL.md")
 
     def test_identity_and_status_codes(self):
         content = _read_skill(self.DEBUG)
@@ -1096,6 +1110,7 @@ class TestDebuggingRecovery:
         section = content[content.index("### Jammed Release Pipeline"):]
         assert "an app with the provided name already exists" in section
         assert "collections start empty" in section
+        assert "Reserved Names and Re-Provisioning" in section
 
     def test_console_shell_noise(self):
         assert "deserializeSitemap" in _read_skill(self.SKILL)
@@ -1206,6 +1221,7 @@ class TestWorkflowRecoveryAndJoins:
     def test_sticky_409_recipe(self):
         content = _read_skill(self.SKILL)
         assert "rename to a brand-new unique name AND strip the `id`" in content
+        assert "`development-workflow`'s Reserved Names and Re-Provisioning" in content, "the sticky 409 points to the general rule"
         assert "an added trigger parameter, or a rename" not in content, "a rename is the fix, not a trigger"
 
     def test_ancestor_rule_and_linearize_agree(self):
@@ -1263,6 +1279,52 @@ class TestRbacWiring:
     def test_rollback_keeps_deploy_written_ids(self):
         for path in (self.SKILL, self.EXAMPLES):
             assert "Do NOT `git checkout manifest.yml`" in _read_skill(path), path
+
+
+class TestReservedNames:
+    """One rule for re-provisioning: a deployed artifact's name stays reserved in its app_id."""
+
+    SKILL = "skills/development-workflow/SKILL.md"
+    PATTERNS = "skills/development-workflow/references/advanced-patterns.md"
+
+    def test_rule_names_the_cases_it_applies_to(self):
+        skill = _read_skill(self.SKILL)
+        assert "Some names stay reserved" in skill and "Match the error first" in skill
+        patterns = _read_skill(self.PATTERNS)
+        section = patterns[patterns.index("## Reserved Names and Re-Provisioning"):]
+        rows = {
+            "409 name must be unique for an app": "Step 1",
+            "existed previously, but was deleted": "Step 2",
+            "Dependent artifact failed (400)": "Step 2",
+        }
+        for error, step in rows.items():
+            line = next((l for l in section.splitlines() if error in l and l.startswith("|")), None)
+            assert line and line.rstrip(" |").endswith(step), f"{error!r} should lead to {step}"
+        assert "other artifact types haven't been checked" in section
+
+    def test_install_failure_is_kept_apart_from_name_collisions(self):
+        patterns = _read_skill(self.PATTERNS)
+        section = patterns[patterns.index("## Reserved Names and Re-Provisioning"):]
+        assert "missing required subscription to use action" in section
+        assert "Don't rename the handler" in section and "`id` to `\"\"`" in section
+
+    def test_ladder_steps_and_costs(self):
+        patterns = _read_skill(self.PATTERNS)
+        section = patterns[patterns.index("## Reserved Names and Re-Provisioning"):]
+        assert "1. **New artifact name, no `id`.**" in section and "2. **New app.**" in section
+        for cost in ("installed again", "install settings entered again", "collections start empty"):
+            assert cost in section, cost
+
+    def test_recovery_sites_point_to_the_rule(self):
+        sites = [
+            "skills/debugging-workflows/SKILL.md",
+            "skills/workflows-development/SKILL.md",
+            "skills/collections-development/SKILL.md",
+            "skills/ai-agents-development/references/workflow-invocation.md",
+            "skills/ai-agents-development/references/knowledge-bases.md",
+        ]
+        for path in sites:
+            assert "Reserved Names and Re-Provisioning" in _read_skill(path), path
 
 
 # ── Auditing an existing app (app-audit) ────────────────────────────────────
@@ -1408,9 +1470,8 @@ class TestCli213Scopes:
     def test_scope_removal_is_a_listed_manifest_exception_everywhere(self):
         """security-patterns tells agents to remove a declined scope by hand; the MUST NOT rule must allow it."""
         assert "remove just that entry from `auth.scopes`" in _read_skill(self.SECURITY)
-        assert "removing declined or invalid scopes" in _read_skill(self.WORKFLOW)
-        with open(os.path.join(_ROOT, "AGENTS.md"), encoding="utf-8") as f:
-            assert "to remove declined or invalid scopes from `auth.scopes`" in f.read()
+        assert "removing declined or invalid scopes" in _read_skill(self.WORKFLOW), \
+            "the one list of hand-edits must allow it, since the MUST NOT rule is what agents read"
 
     def test_validate_after_scopes_add(self):
         """scopes add saves unchecked scopes when no allowlist can be fetched or cached."""
