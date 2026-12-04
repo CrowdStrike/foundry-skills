@@ -1127,16 +1127,19 @@ class TestResponseSchemaMismatch:
         return [" ".join(item.replace("**", "").split()) for item in items]
 
     @pytest.mark.parametrize("path", FIX_REFS)
-    def test_fix_releases_before_installing(self, path):
-        """Install uses the released version, so a deploy alone reinstalls the broken release."""
+    def test_fix_deploys_releases_then_installs(self, path):
+        """Releasing without a deploy republishes the old schema, and install uses only the release."""
         steps = self._fix_steps(path)
-        # The action each step tells you to take, not a passing mention ("what install uses").
+        # The action each step starts with, not a passing mention ("what install uses").
+        # Deploy and release may share a step ("Deploy and release the fixed version").
+        deploy = next((i for i, s in enumerate(steps) if re.match(r"deploy\b", s, re.I)), None)
         release = next((i for i, s in enumerate(steps) if re.match(r"(?:deploy and )?release the\b", s, re.I)), None)
         install = next((i for i, s in enumerate(steps)
                         if re.search(r"(?:^|, )(?:then )?install (?:or update to )?the new release\b", s, re.I)), None)
+        assert deploy is not None, f"{path}: no Fix step deploys the edited schema"
         assert release is not None, f"{path}: no Fix step releases the fix"
         assert install is not None, f"{path}: no Fix step installs the new release"
-        assert release < install, f"{path}: Fix must release before it installs"
+        assert deploy <= release < install, f"{path}: Fix must deploy, then release, then install"
 
     @pytest.mark.parametrize("path", FIX_REFS)
     def test_stuck_install_uninstalls_first(self, path):
