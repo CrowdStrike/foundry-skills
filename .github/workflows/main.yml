@@ -41,6 +41,8 @@ jobs:
         run: ./test-agy-plugin-swap.sh
       - name: Run Cursor plugin stash tests
         run: ./test-cursor-plugin-stash.sh
+      - name: Run Codex cache stash tests
+        run: ./test-codex-cache-stash.sh
       - name: Run A/B scoring tests
         run: ./test-skill-scoring.sh
       - name: Run verify-apps tests
