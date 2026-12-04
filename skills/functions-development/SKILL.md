@@ -108,16 +108,9 @@ Before recommending a deploy, review the handler for logging adequacy, sensitive
 
 ## Function I/O Schemas — Required at Creation Time
 
-> **⚠️ CRITICAL:** Functions called from workflows MUST be created with `--input-schema` and `--output-schema`. Schemas bind only at creation time. A function created without an output schema produces **no visible output** in its Fusion action — the action completes, but downstream steps cannot reference any data from it.
+> **⚠️ CRITICAL:** Functions called from workflows MUST be created with `--input-schema` and `--output-schema`. Schemas bind at creation time only — a function created without them produces no visible output in its Fusion action. Passing `--wf-expose` alone is not enough: it creates the workflow binding but the schema fields are still written as `null`.
 
-### Why This Matters
-
-The platform registers a handler's schemas with the workflow engine when the function is created. Without a response schema:
-- The Fusion action shows zero output fields
-- Workflow references like `${data['my_function.output.field']}` resolve to nothing
-- The workflow appears to run but produces empty results
-
-Passing `--wf-expose` alone is not enough. It creates the workflow binding; the schema fields are still written as `null`.
+> **⚠️ INSTALL BLOCKER — Every field a workflow references must be declared in the schema.** Undeclared fields cause install failure with `contains unknown variable`. `additionalProperties: true` does not help. Details and cross-check: [references/code-review-checklist.md](references/code-review-checklist.md).
 
 ### Create the Function with Schemas
 

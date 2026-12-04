@@ -168,6 +168,102 @@ def test_output_key_missing_from_response_schema(tmp_path):
     workflow_app(tmp_path, actions, files=SCHEMAS)
     found = [f for f in Audit(tmp_path).run() if f.check == "response-key-missing"]
     assert len(found) == 1 and "host_count" in found[0].message
+    assert found[0].severity == "error"
+
+
+def test_additional_properties_true_does_not_prevent_finding(tmp_path):
+    """additionalProperties: true lets a function return extra fields at runtime, but the
+    workflow validator only reads declared properties — undeclared fields cause install failure."""
+    schema_with_additional = {
+        "type": "object", "additionalProperties": True,
+        "properties": {"device_count": {"type": "string"}}
+    }
+    actions = {"run": {"id": "functions.collector.collect_data", "properties": {"source": "x"}, "next": ["out"]},
+               "out": {"id": "aadbf530e35fc452a032f5f8acaaac2a",
+                       "properties": {"text_data": "${data['run.FaaS.collector.collect_data.host_count']}"}}}
+    files = {"functions/collector/request_schema.json": schema("source"),
+             "functions/collector/response_schema.json": schema_with_additional}
+    workflow_app(tmp_path, actions, files=files)
+    found = [f for f in Audit(tmp_path).run() if f.check == "response-key-missing"]
+    assert len(found) == 1 and "host_count" in found[0].message
+
+
+def test_multiple_missing_response_keys_all_reported(tmp_path):
+    """When a workflow references several undeclared fields, each one is flagged."""
+    actions = {"run": {"id": "functions.collector.collect_data", "properties": {"source": "x"}, "next": ["a", "b"]},
+               "a": {"id": "aadbf530e35fc452a032f5f8acaaac2a",
+                     "properties": {"x": "${data['run.FaaS.collector.collect_data.host_count']}"}},
+               "b": {"id": "aadbf530e35fc452a032f5f8acaaac2a",
+                     "properties": {"y": "${data['run.FaaS.collector.collect_data.failed_actions']}"}}}
+    workflow_app(tmp_path, actions, files=SCHEMAS)
+    found = [f for f in Audit(tmp_path).run() if f.check == "response-key-missing"]
+    fields = {f.message.split("'")[1] for f in found}
+    assert fields == {"host_count", "failed_actions"}
+
+
+def test_declared_response_key_is_not_flagged(tmp_path):
+    """A field that IS declared in response_schema properties should produce no finding."""
+    actions = {"run": {"id": "functions.collector.collect_data", "properties": {"source": "x"}, "next": ["out"]},
+               "out": {"id": "aadbf530e35fc452a032f5f8acaaac2a",
+                       "properties": {"text_data": "${data['run.FaaS.collector.collect_data.device_count']}"}}}
+    workflow_app(tmp_path, actions, files=SCHEMAS)
+    found = [f for f in Audit(tmp_path).run() if f.check == "response-key-missing"]
+    assert len(found) == 0
+
+
+def test_faas_ref_in_yaml_comment_not_flagged(tmp_path):
+    """A FaaS reference that only appears in a YAML comment is not a real variable binding."""
+    workflow_app(tmp_path, {}, files=SCHEMAS)
+    path = tmp_path / "workflows/wf.yml"
+    text = path.read_text()
+    path.write_text(text + "# old ref: ${data['run.FaaS.collector.collect_data.host_count']}\n")
+    found = [f for f in Audit(tmp_path).run() if f.check == "response-key-missing"]
+    assert len(found) == 0
+
+
+def test_faas_ref_in_description_not_flagged(tmp_path):
+    """A FaaS path mentioned in a description field (not inside ${data[...]}) is prose, not a binding."""
+    actions = {"run": {"id": "functions.collector.collect_data", "properties": {"source": "x"}}}
+    workflow_app(tmp_path, actions, wf_extra={
+        "description": "reads run.FaaS.collector.collect_data.host_count from the function"}, files=SCHEMAS)
+    found = [f for f in Audit(tmp_path).run() if f.check == "response-key-missing"]
+    assert len(found) == 0
+
+
+def test_faas_ref_in_data_expression_is_flagged(tmp_path):
+    """Regression guard: a ${data[...]} expression with an undeclared field is still caught."""
+    actions = {"run": {"id": "functions.collector.collect_data", "properties": {"source": "x"}, "next": ["out"]},
+               "out": {"id": "aadbf530e35fc452a032f5f8acaaac2a",
+                       "properties": {"text_data": "${data['run.FaaS.collector.collect_data.host_count']}"}}}
+    workflow_app(tmp_path, actions, files=SCHEMAS)
+    found = [f for f in Audit(tmp_path).run() if f.check == "response-key-missing"]
+    assert len(found) == 1 and "host_count" in found[0].message
+
+
+def test_response_key_missing_downgraded_when_provision_false(tmp_path):
+    """Install doesn't create a workflow with provision_on_install: false, so severity is warn."""
+    actions = {"run": {"id": "functions.collector.collect_data", "properties": {"source": "x"}, "next": ["out"]},
+               "out": {"id": "aadbf530e35fc452a032f5f8acaaac2a",
+                       "properties": {"text_data": "${data['run.FaaS.collector.collect_data.host_count']}"}}}
+    workflow_app(tmp_path, actions, wf_extra={"provision_on_install": False}, files=SCHEMAS)
+    found = [f for f in Audit(tmp_path).run() if f.check == "response-key-missing"]
+    assert len(found) == 1
+    assert found[0].severity == "warn"
+
+
+def test_response_key_missing_error_when_provision_missing(tmp_path):
+    """When provision_on_install is absent, --fix adds true, so the field would block install."""
+    actions = {"run": {"id": "functions.collector.collect_data", "properties": {"source": "x"}, "next": ["out"]},
+               "out": {"id": "aadbf530e35fc452a032f5f8acaaac2a",
+                       "properties": {"text_data": "${data['run.FaaS.collector.collect_data.host_count']}"}}}
+    workflow_app(tmp_path, actions, files=SCHEMAS)
+    path = tmp_path / "workflows/wf.yml"
+    doc = yaml.safe_load(path.read_text())
+    del doc["provision_on_install"]
+    path.write_text(yaml.safe_dump(doc, sort_keys=False))
+    found = [f for f in Audit(tmp_path).run() if f.check == "response-key-missing"]
+    assert len(found) == 1
+    assert found[0].severity == "error"
 
 
 def test_output_path_matches_handler_with_spaces_removed(tmp_path):
