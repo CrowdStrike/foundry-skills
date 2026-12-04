@@ -46,7 +46,7 @@ It exits `1` when an error-level finding remains. Each finding names the skill a
 
 ## Fixing Findings
 
-`--fix` applies only the fixes marked fixable: it adds the `__pycache__` pattern to `ignored:` and `provision_on_install: true` to workflows that lack it. Both are single-line insertions that leave the rest of the file as written. Tell the user what `--fix` will change before running it, and show the diff afterward.
+`--fix` applies only the fixes marked fixable: it adds the `__pycache__` pattern to `ignored:` and `provision_on_install: true` to workflows that lack it. Both are single-line insertions that leave the rest of the file as written. A workflow in flow style (`{name: ...}`) or without a top-level `name:` or `description:` line is left alone and stays in the report; add the key by hand. Tell the user what `--fix` will change before running it, and show the diff afterward.
 
 Everything else needs judgment, so handle it with the user:
 

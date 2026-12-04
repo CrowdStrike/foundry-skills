@@ -367,6 +367,33 @@ def _add_ignored(text, pattern):
     return text.rstrip("\n") + f"\nignored:\n  - {quoted}\n"
 
 
+def _add_provision_on_install(text):
+    """Insert a top-level provision_on_install: true after name/description, or return None.
+
+    Only block-style mappings with a top-level name: or description: line are edited,
+    and only if the result parses to the original document plus the new key.
+    Anything else (flow style, no anchor line) is left for a person to fix.
+    """
+    lines = text.splitlines(keepends=True)
+    at = next((i + 1 for i, line in enumerate(lines) if re.match(r"(name|description):", line)), 0)
+    if not at:
+        return None
+    # Step past a block scalar or other continuation lines so the key stays top level.
+    while at < len(lines) and (not lines[at].strip() or lines[at][0] in " \t"):
+        at += 1
+    if not lines[at - 1].endswith("\n"):
+        lines[at - 1] += "\n"
+    lines.insert(at, "provision_on_install: true\n")
+    after = "".join(lines)
+    try:
+        original, edited = yaml.safe_load(text), yaml.safe_load(after)
+    except yaml.YAMLError:
+        return None
+    if not isinstance(original, dict) or edited != {**original, "provision_on_install": True}:
+        return None
+    return after
+
+
 def apply_fixes(app_dir, findings):
     """Apply the fixable findings with line edits so the rest of each file stays as written."""
     app = Path(app_dir)
@@ -383,16 +410,11 @@ def apply_fixes(app_dir, findings):
                 fixed.append(f)
         elif f.check == "provision-on-install-missing":
             path = app / f.file
-            lines = path.read_text(encoding="utf-8").splitlines(keepends=True)
-            at = next((i + 1 for i, line in enumerate(lines) if re.match(r"(name|description):", line)), 0)
-            # Step past a block scalar or other continuation lines so the key stays top level.
-            while 0 < at < len(lines) and (not lines[at].strip() or lines[at][0] in " \t"):
-                at += 1
-            if at and not lines[at - 1].endswith("\n"):
-                lines[at - 1] += "\n"
-            lines.insert(at, "provision_on_install: true\n")
-            path.write_text("".join(lines), encoding="utf-8")
-            fixed.append(f)
+            before = path.read_text(encoding="utf-8")
+            after = _add_provision_on_install(before)
+            if after is not None:
+                path.write_text(after, encoding="utf-8")
+                fixed.append(f)
     return fixed
 
 
