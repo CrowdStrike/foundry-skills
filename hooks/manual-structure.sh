@@ -5,15 +5,19 @@
 # reads shell commands on stdin and prints "mkdir" when one creates an app
 # directory (api-integrations/, functions/, ui/, and so on) at the app root,
 # and "manifest" when one writes manifest.yml, each at most once. Heredoc bodies
-# and quoted text are masked first, so a mention inside a string, a commit
-# message, or `python3 -c '...'` doesn't count.
+# are removed, with the opener line kept so a redirect on it (`cat <<'EOF' >
+# manifest.yml`) still counts. A quoted string that is a whole word is unquoted
+# so `mkdir -p "functions"` matches, and any other quoted text is masked, so a
+# mention inside a commit message or `python3 -c '...'` doesn't count.
 
 manual_structure() {
   jq -Rrs "$(cat <<'JQ'
 def app_dir: "(api-integrations|workflows|functions|collections|ui|agents|knowledge-bases|knowledge_bases)";
 # manifest.yml as a path's last part, in this directory or an app directory below it
 def manifest: "(?:[^[:space:]/]*/)*manifest\\.yml";
-gsub("<<-?[[:space:]]*[\"']?(?<w>[A-Za-z_][A-Za-z0-9_]*)[\"']?[^\n]*\n(?:[^\n]*\n)*?[[:space:]]*\\k<w>(?=[[:space:]]|\\)|$)"; "")
+gsub("(?<opener><<-?[[:space:]]*[\"']?(?<w>[A-Za-z_][A-Za-z0-9_]*)[\"']?[^\n]*)\n(?:[^\n]*\n)*?[[:space:]]*\\k<w>(?=[[:space:]]|\\)|$)"; .opener)
+| gsub("(?<pre>^|[[:space:]=/])\"(?<q>[A-Za-z0-9_./-]+)\"(?=$|[[:space:];&|)])"; .pre + .q)
+| gsub("(?<pre>^|[[:space:]=/])'(?<q>[A-Za-z0-9_./-]+)'(?=$|[[:space:];&|)])"; .pre + .q)
 | gsub("\"(?:\\\\.|[^\"\\\\])*\""; "\"\"")
 | gsub("'[^']*'"; "''")
 | gsub("\\\\\n"; " ")

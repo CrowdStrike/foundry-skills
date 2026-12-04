@@ -1272,7 +1272,7 @@ for cmd in "foundry ui navigation add --name Home --path / --ref pages.home" \
   assert_contains "$OUTPUT" "missing --no-prompt" "6.3e ${cmd%% --*} without --no-prompt → advisory"
 done
 for cmd in "foundry apps list" "foundry apps list-deployments" "foundry ui extensions list-sockets" \
-           "foundry login" "foundry version"; do
+           "foundry login" "foundry version" "foundry completion bash" "foundry help"; do
   cleanup
   JSON=$(jq -n --arg c "$cmd" '{hook_event_name: "PreToolUse", tool_name: "Bash", tool_input: {command: $c}}')
   OUTPUT=$(run_hook "$GUARD" "$JSON")
@@ -1324,7 +1324,9 @@ assert_contains "$OUTPUT" "Manual creation" "6.8  echo > manifest.yml → adviso
 
 # 6.8a — manifest.yml as a write target (cp, printf >, tee, nested path) → advisory
 for cmd in "cp /tmp/x.yml manifest.yml" "printf 'name: x' > manifest.yml" "echo x | tee manifest.yml" \
-           "mkdir my-app && touch my-app/manifest.yml" "mkdir -p ./workflows"; do
+           "mkdir my-app && touch my-app/manifest.yml" "mkdir -p ./workflows" \
+           "mkdir -p \"functions\"" "mkdir -p 'workflows'" "echo x > \"manifest.yml\"" \
+           $'cat <<\'EOF\' > manifest.yml\nname: x\nEOF'; do
   cleanup
   JSON=$(jq -n --arg c "$cmd" '{hook_event_name: "PreToolUse", tool_name: "Bash", tool_input: {command: $c}}')
   OUTPUT=$(run_hook "$GUARD" "$JSON")
@@ -1335,7 +1337,8 @@ done
 for cmd in "cat manifest.yml > /tmp/manifest.yml.bak" "cp manifest.yml /tmp/backup.yml" \
            "mkdir -p .github/workflows" "mkdir -p src/components/ui" \
            "python3 -c 'import os; os.system(\"mkdir functions\")'" \
-           "git commit -m \"touch manifest.yml later\""; do
+           "git commit -m \"touch manifest.yml later\"" \
+           $'cat > notes.md <<\'EOF\'\nmkdir functions\nEOF'; do
   cleanup
   JSON=$(jq -n --arg c "$cmd" '{hook_event_name: "PreToolUse", tool_name: "Bash", tool_input: {command: $c}}')
   OUTPUT=$(run_hook "$GUARD" "$JSON")
@@ -1665,6 +1668,29 @@ cleanup
 JSON=$(jq -n --arg c 'foundry profile activate --name prod --no-prompt && foundry apps create --name myapp --no-prompt --no-git' '{hook_event_name: "PreToolUse", tool_name: "Bash", tool_input: {command: $c}}')
 OUTPUT=$(run_hook "$GUARD" "$JSON")
 assert_contains "$OUTPUT" "named \\\"myapp\\\"" "6.39b chained create uses its own --name"
+
+# 6.39c — a create and a delete in one command each get their own confirmation
+cleanup
+JSON=$(jq -n --arg c 'foundry apps create --name Test --no-prompt && foundry agents delete --name Actual --no-prompt' '{hook_event_name: "PreToolUse", tool_name: "Bash", tool_input: {command: $c}}')
+OUTPUT=$(run_hook "$GUARD" "$JSON")
+assert_contains "$OUTPUT" "resource named \\\"Test\\\"" "6.39c chained create+delete confirms the create name"
+assert_contains "$OUTPUT" "AI artifact \\\"Actual\\\"" "6.39c chained create+delete confirms the delete name"
+
+# 6.39d — a foundry line inside a heredoc doesn't supply the name
+cleanup
+JSON=$(jq -n --arg c $'cat <<\'EOF\'\nfoundry apps create --name Fake --no-prompt\nEOF\nfoundry apps create --name Real --no-prompt' '{hook_event_name: "PreToolUse", tool_name: "Bash", tool_input: {command: $c}}')
+OUTPUT=$(run_hook "$GUARD" "$JSON")
+assert_contains "$OUTPUT" "named \\\"Real\\\"" "6.39d heredoc text doesn't supply the name"
+assert_not_contains "$OUTPUT" "Fake" "6.39d heredoc name isn't confirmed"
+
+# 6.3f — deploy flags that need no change metadata, and -c as --change-log
+for cmd in "foundry apps deploy --diff-only --no-prompt" "foundry apps deploy --re-deploy --no-prompt" \
+           "foundry apps deploy -c \"fix it up\" --change-type Patch --no-prompt"; do
+  cleanup
+  JSON=$(jq -n --arg c "$cmd" '{hook_event_name: "PreToolUse", tool_name: "Bash", tool_input: {command: $c}}')
+  OUTPUT=$(run_hook "$GUARD" "$JSON")
+  assert_empty "$OUTPUT" "6.3f ${cmd} → pass"
+done
 assert_not_contains "$OUTPUT" "decoy" "6.39 name confirmation ignores the commit message"
 
 # 6.36 — Legacy backtick command substitution is split without making the hook

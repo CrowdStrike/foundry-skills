@@ -1338,8 +1338,10 @@ class TestCli213Scopes:
             assert field in allowlist, f"--json prints {field}; agents need it to tell subscription from allowlist"
 
     def test_scopes_list_not_listed_as_rejecting_no_prompt(self):
-        line = next(l for l in _read_skill(self.WORKFLOW).splitlines() if "These reject it and fail with `unknown flag`" in l)
+        line = next(l for l in _read_skill(self.WORKFLOW).splitlines() if "`apps list-deployments`" in l and "`list-sockets`" in l.replace("ui extensions list-sockets", "`list-sockets`"))
         assert "auth scopes list" not in line, "2.1.3's auth scopes list accepts --no-prompt"
+        for command in ("completion", "help"):
+            assert f"`{command}`" in line, f"the CLI's built-in {command} rejects --no-prompt"
 
     def test_older_cli_upgrades_before_hand_editing(self):
         content = _read_skill(self.SECURITY)
