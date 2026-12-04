@@ -1281,6 +1281,52 @@ class TestRbacWiring:
             assert "Do NOT `git checkout manifest.yml`" in _read_skill(path), path
 
 
+class TestReservedNames:
+    """One rule for re-provisioning: a deployed artifact's name stays reserved in its app_id."""
+
+    SKILL = "skills/development-workflow/SKILL.md"
+    PATTERNS = "skills/development-workflow/references/advanced-patterns.md"
+
+    def test_rule_names_the_cases_it_applies_to(self):
+        skill = _read_skill(self.SKILL)
+        assert "Some names stay reserved" in skill and "Match the error first" in skill
+        patterns = _read_skill(self.PATTERNS)
+        section = patterns[patterns.index("## Reserved Names and Re-Provisioning"):]
+        rows = {
+            "409 name must be unique for an app": "Step 1",
+            "existed previously, but was deleted": "Step 2",
+            "Dependent artifact failed (400)": "Step 2",
+        }
+        for error, step in rows.items():
+            line = next((l for l in section.splitlines() if error in l and l.startswith("|")), None)
+            assert line and line.rstrip(" |").endswith(step), f"{error!r} should lead to {step}"
+        assert "other artifact types haven't been checked" in section
+
+    def test_install_failure_is_kept_apart_from_name_collisions(self):
+        patterns = _read_skill(self.PATTERNS)
+        section = patterns[patterns.index("## Reserved Names and Re-Provisioning"):]
+        assert "missing required subscription to use action" in section
+        assert "Don't rename the handler" in section and "`id` to `\"\"`" in section
+
+    def test_ladder_steps_and_costs(self):
+        patterns = _read_skill(self.PATTERNS)
+        section = patterns[patterns.index("## Reserved Names and Re-Provisioning"):]
+        assert "1. **New artifact name, no `id`.**" in section and "2. **New app.**" in section
+        for cost in ("installed again", "install settings entered again", "collections start empty"):
+            assert cost in section, cost
+
+    def test_recovery_sites_point_to_the_rule(self):
+        sites = [
+            "skills/debugging-workflows/SKILL.md",
+            "skills/workflows-development/SKILL.md",
+            "skills/collections-development/SKILL.md",
+            "skills/ai-agents-development/references/workflow-invocation.md",
+            "skills/ai-agents-development/references/knowledge-bases.md",
+        ]
+        for path in sites:
+            assert "Reserved Names and Re-Provisioning" in _read_skill(path), path
+
+
 # ── Auditing an existing app (app-audit) ────────────────────────────────────
 
 
@@ -1664,53 +1710,6 @@ class TestCliDiagnostics:
         assert "`--verbose` is the CLI's one global flag" in content
         assert "foundry logging configure --enabled --level debug --no-prompt" in content
         assert "Remove those before you share a log" in content
-
-
-
-class TestReservedNames:
-    """One rule for re-provisioning: a deployed artifact's name stays reserved in its app_id."""
-
-    SKILL = "skills/development-workflow/SKILL.md"
-    PATTERNS = "skills/development-workflow/references/advanced-patterns.md"
-
-    def test_rule_names_the_cases_it_applies_to(self):
-        skill = _read_skill(self.SKILL)
-        assert "Some names stay reserved" in skill and "Match the error first" in skill
-        patterns = _read_skill(self.PATTERNS)
-        section = patterns[patterns.index("## Reserved Names and Re-Provisioning"):]
-        rows = {
-            "409 name must be unique for an app": "Step 1",
-            "existed previously, but was deleted": "Step 2",
-            "Dependent artifact failed (400)": "Step 2",
-        }
-        for error, step in rows.items():
-            line = next((l for l in section.splitlines() if error in l and l.startswith("|")), None)
-            assert line and line.rstrip(" |").endswith(step), f"{error!r} should lead to {step}"
-        assert "other artifact types haven't been checked" in section
-
-    def test_install_failure_is_kept_apart_from_name_collisions(self):
-        patterns = _read_skill(self.PATTERNS)
-        section = patterns[patterns.index("## Reserved Names and Re-Provisioning"):]
-        assert "missing required subscription to use action" in section
-        assert "Don't rename the handler" in section and "`id` to `\"\"`" in section
-
-    def test_ladder_steps_and_costs(self):
-        patterns = _read_skill(self.PATTERNS)
-        section = patterns[patterns.index("## Reserved Names and Re-Provisioning"):]
-        assert "1. **New artifact name, no `id`.**" in section and "2. **New app.**" in section
-        for cost in ("installed again", "install settings entered again", "collections start empty"):
-            assert cost in section, cost
-
-    def test_recovery_sites_point_to_the_rule(self):
-        sites = [
-            "skills/debugging-workflows/SKILL.md",
-            "skills/workflows-development/SKILL.md",
-            "skills/collections-development/SKILL.md",
-            "skills/ai-agents-development/references/workflow-invocation.md",
-            "skills/ai-agents-development/references/knowledge-bases.md",
-        ]
-        for path in sites:
-            assert "Reserved Names and Re-Provisioning" in _read_skill(path), path
 
 
 class TestChangeLogExamples:
