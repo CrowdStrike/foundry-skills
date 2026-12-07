@@ -51,7 +51,8 @@ def query_ngsiem(query_string, start="24h", max_wait=40):
     payload = {"queryString": query_string, "start": start, "end": "now", "isLive": False}
     started = ngsiem.start_search(repository="search-all", search=payload)
     if started["status_code"] >= 300:
-        raise RuntimeError(f"start_search failed ({started['status_code']}): {started['body']}")
+        detail = started.get("resources", started.get("body"))
+        raise RuntimeError(f"start_search failed ({started['status_code']}): {detail}")
     job_id = started["resources"]["id"]      # start_search returns "resources"
 
     for _ in range(int(max_wait / 1.5)):

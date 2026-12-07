@@ -7,6 +7,9 @@ No network or credentials needed; tests read skill files directly.
 
 import os
 import re
+import sys
+from types import SimpleNamespace
+from unittest.mock import Mock
 
 import pytest
 import yaml
@@ -1819,6 +1822,18 @@ class TestNGSIEMQueryUseCase:
         queries = [block for block in self._python() if "start_search" in block]
         assert queries, f"{self.USE_CASE}: no NGSIEM start_search example"
         assert all('repository="search-all"' in block for block in queries)
+
+    @pytest.mark.parametrize("payload_key", ["resources", "body"])
+    def test_start_error_surfaces_the_sdk_message(self, monkeypatch, payload_key):
+        client = Mock()
+        client.start_search.return_value = {
+            "status_code": 403, payload_key: {"errors": [{"message": "Forbidden"}]},
+        }
+        monkeypatch.setitem(sys.modules, "falconpy", SimpleNamespace(NGSIEM=lambda: client))
+        query_example = next(block for block in self._python() if "def query_ngsiem" in block)
+        with pytest.raises(RuntimeError, match=r"start_search failed \(403\).*Forbidden"):
+            exec(query_example, {})
+        client.get_search_status.assert_not_called()
 
     def test_no_example_queries_with_foundry_logscale(self):
         for block in self._python():
