@@ -161,6 +161,57 @@ missing=""
 for f in $needed; do [ -f "$runner_dir/$f" ] || missing="$missing $f"; done
 assert_eq "the copied runner has every file test-skill.sh loads" "" "${missing# }"
 
+# Exercise the whole A/B driver with local stubs, not real Claude or Foundry.
+AB_FIXTURE="$TMP_DIR/ab-fixture"
+mkdir -p "$AB_FIXTURE/repo/hooks" "$AB_FIXTURE/bin" "$AB_FIXTURE/results"
+cp "$SCRIPT_DIR/run-ab-test.sh" "$AB_FIXTURE/repo/"
+touch "$AB_FIXTURE/repo/test-result-schema.json" "$AB_FIXTURE/repo/hooks/manual-structure.sh"
+printf '#!/usr/bin/env bash\nexit 0\n' > "$AB_FIXTURE/bin/claude"
+cat > "$AB_FIXTURE/repo/test-skill.sh" <<'STUB'
+#!/usr/bin/env bash
+if [[ " $* " == *" --baseline "* ]]; then
+  echo GREEN >> "$AB_CALLS"
+else
+  echo RED >> "$AB_CALLS"
+  echo '{"token_source":"result_event"}' > "$2"
+  exit "$STUB_RED_EXIT"
+fi
+STUB
+chmod +x "$AB_FIXTURE/bin/claude"
+(
+  set -e
+  cd "$AB_FIXTURE/repo"
+  git init -q -b main
+  git add .
+  git -c user.name=test -c user.email=test@example.com commit -qm baseline
+  echo '# local branch change' >> hooks/manual-structure.sh
+) || exit 1
+export AB_CALLS="$AB_FIXTURE/calls" FOUNDRY_AB_RESULTS_DIR="$AB_FIXTURE/results"
+run_ab() {
+  PATH="$AB_FIXTURE/bin:$PATH" STUB_RED_EXIT="$1" bash "$AB_FIXTURE/repo/run-ab-test.sh" \
+    1 > "$AB_FIXTURE/out" 2>&1
+}
+ab_rc=0
+run_ab 2 || ab_rc=$?
+assert_eq "API failure retains exit 2" 2 "$ab_rc"
+assert_eq "failed RED phase runs alone" RED "$(cat "$AB_CALLS")"
+cache_state=absent
+[ ! -e "$FOUNDRY_AB_RESULTS_DIR/baseline-main-sha" ] || cache_state=present
+assert_eq "failed RED phase never stamps the cache" absent "$cache_state"
+: > "$AB_CALLS"
+ab_rc=0
+run_ab 0 || ab_rc=$?
+assert_eq "retry succeeds" 0 "$ab_rc"
+assert_eq "retry reruns RED before GREEN" $'RED\nGREEN' "$(cat "$AB_CALLS")"
+: > "$AB_CALLS"
+ab_rc=0
+PATH="$AB_FIXTURE/bin:$PATH" STUB_RED_EXIT=0 bash "$AB_FIXTURE/repo/run-ab-test.sh" \
+  --no-skill --timeout 10 > "$AB_FIXTURE/out" 2>&1 || ab_rc=$?
+assert_eq "successful no-skill RED can run GREEN" 0 "$ab_rc"
+cache_state=absent
+[ ! -e "$FOUNDRY_AB_RESULTS_DIR/baseline-main-sha" ] || cache_state=present
+assert_eq "no-skill RED invalidates the normal cache" absent "$cache_state"
+
 # ══════════════════════════════════════════════════════════════
 # Summary
 # ══════════════════════════════════════════════════════════════
