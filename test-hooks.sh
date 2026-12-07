@@ -476,6 +476,12 @@ assert_contains "$OUTPUT" "automatically fixed" "3.7i relative spec resolves aga
 assert_not_contains "$(cat "$CWD_SPEC_DIR/api.yaml")" "default: example.com" "3.7i spec in the input cwd was modified"
 
 write_fixable_spec "$CWD_SPEC_DIR/api.yaml"
+JSON=$(jq -n --arg cmd 'foundry api-integrations create --description "The cd command API" --spec api.yaml; cd app' --arg cwd "$CWD_SPEC_DIR" \
+  '{hook_event_name: "PreToolUse", tool_name: "Bash", cwd: $cwd, tool_input: {command: $cmd}}')
+OUTPUT=$(run_hook "$HOOK" "$JSON")
+assert_contains "$OUTPUT" "automatically fixed" "3.7i quoted cd and a later cd don't affect the relative spec"
+
+write_fixable_spec "$CWD_SPEC_DIR/api.yaml"
 write_fixable_spec "$CWD_SPEC_DIR/app/api.yaml"
 BEFORE_OUTER=$(cat "$CWD_SPEC_DIR/api.yaml")
 BEFORE_INNER=$(cat "$CWD_SPEC_DIR/app/api.yaml")
@@ -485,6 +491,11 @@ OUTPUT=$(run_hook "$HOOK" "$JSON")
 assert_contains "$OUTPUT" "wasn't adapted automatically" "3.7j cd before create with a relative spec → advise, don't rewrite"
 assert_equal "$(cat "$CWD_SPEC_DIR/api.yaml")" "$BEFORE_OUTER" "3.7j same-named spec in the starting directory is untouched"
 assert_equal "$(cat "$CWD_SPEC_DIR/app/api.yaml")" "$BEFORE_INNER" "3.7j spec in the target directory is untouched"
+
+JSON=$(jq -n --arg cmd "if cd app; then foundry api-integrations create --spec api.yaml; fi" --arg cwd "$CWD_SPEC_DIR" \
+  '{hook_event_name: "PreToolUse", tool_name: "Bash", cwd: $cwd, tool_input: {command: $cmd}}')
+OUTPUT=$(run_hook "$HOOK" "$JSON")
+assert_contains "$OUTPUT" "wasn't adapted automatically" "3.7j cd in a conditional still suppresses relative rewrites"
 
 JSON=$(jq -n --arg cmd "cd app && foundry api-integrations create --name X --spec $CWD_SPEC_DIR/app/api.yaml --no-prompt" --arg cwd "$CWD_SPEC_DIR" \
   '{hook_event_name: "PreToolUse", tool_name: "Bash", cwd: $cwd, tool_input: {command: $cmd}}')

@@ -178,12 +178,12 @@ case "$HOOK_EVENT" in
     if [ "$TOOL_NAME" = "Bash" ] || [ "$TOOL_NAME" = "Shell" ]; then
       TOOL_INPUT=$(echo "$INPUT" | jq -r '.tool_input.command // empty')
       SHELL_CWD=$(echo "$INPUT" | jq -r '.cwd // empty')
-      CHANGES_DIR=0
-      if printf '%s' "$TOOL_INPUT" | grep -qE '(^|[;&|(`[:space:]])(cd|pushd)([[:space:]]|$)'; then CHANGES_DIR=1; fi
       # Mask quoted text and heredocs without changing offsets, then locate
       # actual Foundry commands and their --spec flags. Looking for a substring
       # in the whole shell input can rewrite a file mentioned in a commit message.
-      while IFS= read -r -d '' SPEC_ARG; do
+      while IFS= read -r -d '' SPEC_RECORD; do
+        CHANGES_DIR=${SPEC_RECORD:0:1}
+        SPEC_ARG=${SPEC_RECORD:1}
         [ -n "$SPEC_ARG" ] || continue
         # Parse quoted paths, escaped spaces, and --spec=path without invoking
         # Python (which may be missing when the adapter needs to report that).
@@ -278,17 +278,20 @@ Proceeding with the corrected spec."
           fi
         fi
       done < <(printf '%s' "$TOOL_INPUT" | jq -Rrsj "$(cat <<'JQ'
+def command_text:
+  sub("^[\n;&|()\\x60[:space:]]*(?:(?:if|then|elif|else|do|while|until|!)[[:space:]]+)*(?:[A-Za-z_][A-Za-z0-9_]*=[^[:space:]]*[[:space:]]+)*"; "");
 . as $raw
 | gsub("(?<heredoc><<-?[[:space:]]*[\"']?(?<w>[A-Za-z_][A-Za-z0-9_]*)[\"']?[^\n]*\n(?:[^\n]*\n)*?[[:space:]]*\\k<w>(?=[[:space:]]|\\)|$))"; " " * (.heredoc | length); "s")
 | gsub("(?<quoted>\"(?:\\\\.|[^\"\\\\])*\"|'[^']*')"; " " * (.quoted | length))
 | gsub("(?<continuation>\\\\\n)"; " " * (.continuation | length))
-| [match("(?:^|[\n;&|()\\x60]+)[^\n;&|()\\x60]*"; "g")
-   | select(.string | sub("^[\n;&|()\\x60]+[[:space:]]*(?:[A-Za-z_][A-Za-z0-9_]*=[^[:space:]]*[[:space:]]+)*"; "")
-     | test("^(?:[^[:space:]]*/)?foundry[[:space:]]+api-integrations[[:space:]]+create(?:[[:space:]]|$)"))
-   | . as $command
-   | (.string | match("(^|[[:space:]])--spec(?:=|[[:space:]]+)"; "g"))
-   | ($raw[($command.offset + .offset):($command.offset + $command.length)] | gsub("\\\\\n"; " ")) + "\u0000"]
-| .[]
+| foreach (match("(?:^|[\n;&|()\\x60]+)[^\n;&|()\\x60]*"; "g") | . + {text: (.string | command_text)}) as $command
+    (0;
+     if $command.text | test("^(?:(?:builtin|command)[[:space:]]+)?(?:cd|pushd|popd)(?:[[:space:]]|$)") then 1 else . end;
+     tostring as $changes_dir
+     | select($command.text | test("^(?:[^[:space:]]*/)?foundry[[:space:]]+api-integrations[[:space:]]+create(?:[[:space:]]|$)"))
+     | $command.string
+     | match("(^|[[:space:]])--spec(?:=|[[:space:]]+)"; "g")
+     | $changes_dir + ($raw[($command.offset + .offset):($command.offset + $command.length)] | gsub("\\\\\n"; " ")) + "\u0000")
 JQ
 )")
     fi
