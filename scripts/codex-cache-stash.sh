@@ -58,7 +58,10 @@ codex_stash() {
 codex_unstash() {
   CODEX_STASH_ERR=""
   [ -n "$CODEX_STASH_CACHE" ] && [ -d "$CODEX_STASH_DIR" ] || return 0
-  rm -rf "$CODEX_STASH_CACHE"
+  if ! rm -rf "$CODEX_STASH_CACHE" || [ -e "$CODEX_STASH_CACHE" ] || [ -L "$CODEX_STASH_CACHE" ]; then
+    CODEX_STASH_ERR="could not clear the test cache at $CODEX_STASH_CACHE; kept the parked cache and its origin record"
+    return 1
+  fi
   if ! mv "$CODEX_STASH_DIR" "$CODEX_STASH_CACHE" 2>/dev/null; then
     CODEX_STASH_ERR="could not move $CODEX_STASH_DIR back to $CODEX_STASH_CACHE; the record in $CODEX_STASH_ORIGIN is kept so the next run can retry"
     return 1

@@ -70,6 +70,20 @@ check "the parked cache is still in the stash" test -f "$CODEX_STASH_DIR/foundry
 check "the origin record survives so the next run can recover" recorded
 chmod u+w "$(dirname "$CACHE")"
 
+echo "An incomplete removal never nests the stash in the test cache"
+fresh
+codex_stash "$CACHE"
+mkdir -p "$CACHE/foundry/2"
+# Simulate removal failing even when the test runner is privileged.
+rm() { return 1; }
+if codex_unstash; then REMOVE_FAILED=0; else REMOVE_FAILED=1; fi
+unset -f rm
+check "unstash reports the removal failure" test "$REMOVE_FAILED" -eq 1
+check "the parked cache stays at its stash path" test -f "$CODEX_STASH_DIR/foundry/1/SKILL.md"
+check "the origin record survives" recorded
+codex_unstash
+check "the original cache can still be restored" installed
+
 echo "Recovering after a killed run"
 fresh
 codex_stash "$CACHE"
