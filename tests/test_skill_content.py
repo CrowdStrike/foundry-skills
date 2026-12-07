@@ -1309,6 +1309,28 @@ class TestRbacWiring:
             assert "Do NOT `git checkout manifest.yml`" in _read_skill(path), path
 
 
+class TestValidateWritesIds:
+    """`foundry apps validate` fills in missing IDs, so no skill may call it read-only."""
+
+    SKILL = "skills/development-workflow/SKILL.md"
+    PATTERNS = "skills/development-workflow/references/advanced-patterns.md"
+
+    @staticmethod
+    def _validate_lines(path):
+        return [line for line in _read_skill(path).splitlines() if "foundry apps validate" in line]
+
+    @pytest.mark.parametrize("path", [SKILL, PATTERNS], ids=["skill", "advanced-patterns"])
+    def test_says_validate_writes_ids_into_the_manifest(self, path):
+        lines = [line for line in self._validate_lines(path) if re.search(r"(?:writes|fills in)[^.]*(?:\bIDs?\b|`id`)[^.]*manifest\.yml", line)]
+        assert lines, f"{path}: say on a validate line that validate writes IDs into manifest.yml"
+
+    def test_sample_repo_guidance_reverts_validate_ids(self):
+        line = next(line for line in self._validate_lines(self.PATTERNS) if "without deploying" in line)
+        assert "git checkout manifest.yml" in line
+        assert "app_id:" in line
+
+
+
 class TestReservedNames:
     """One rule for re-provisioning: a deployed artifact's name stays reserved in its app_id."""
 
@@ -1802,24 +1824,3 @@ class TestChangeLogExamples:
                         if value != "..." and len(value) < 5:
                             too_short.append(f"{os.path.relpath(path, _ROOT)}:{lineno}: {value!r}")
         assert not too_short, f"the CLI rejects change logs under 5 characters: {too_short}"
-
-
-class TestValidateWritesIds:
-    """`foundry apps validate` fills in missing IDs, so no skill may call it read-only."""
-
-    SKILL = "skills/development-workflow/SKILL.md"
-    PATTERNS = "skills/development-workflow/references/advanced-patterns.md"
-
-    @staticmethod
-    def _validate_lines(path):
-        return [line for line in _read_skill(path).splitlines() if "foundry apps validate" in line]
-
-    @pytest.mark.parametrize("path", [SKILL, PATTERNS], ids=["skill", "advanced-patterns"])
-    def test_says_validate_writes_ids_into_the_manifest(self, path):
-        lines = [line for line in self._validate_lines(path) if re.search(r"(?:writes|fills in)[^.]*(?:\bIDs?\b|`id`)[^.]*manifest\.yml", line)]
-        assert lines, f"{path}: say on a validate line that validate writes IDs into manifest.yml"
-
-    def test_sample_repo_guidance_reverts_validate_ids(self):
-        line = next(line for line in self._validate_lines(self.PATTERNS) if "without deploying" in line)
-        assert "git checkout manifest.yml" in line
-        assert "app_id:" in line
