@@ -1806,5 +1806,10 @@ class TestFunctionIntegrationResponseShape:
         assert check, "the example must return on response[\"status_code\"] >= 400"
         assert check.start() < block.index('response["body"]["result"]'), "check the status before reading the body"
 
+    def test_python_example_supplies_the_servicenow_operation_and_path(self):
+        section = self._calling_section()
+        assert 'operation_id="GET__api_now_table_tablename_sys_id"' in section
+        assert 'path={"tableName": "incident", "sys_id": incident_id}' in section
+
     def test_says_the_resources_wrapper_is_foundry_js_only(self):
         assert re.search(r"`resources\[0\]\.response_body` wrapper is foundry-js only", self._calling_section())

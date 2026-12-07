@@ -227,7 +227,12 @@ const body = response.resources?.[0]?.response_body;
 **Functions get a different shape.** The `resources[0].response_body` wrapper is foundry-js only. FalconPy's `execute_command_proxy` returns the vendor's JSON in `response["body"]` (Go: `response.Payload`), so function code that reads `resources` fails on every call:
 
 ```python
-response = APIIntegrations().execute_command_proxy(definition_id="ServiceNow", operation_id="getIncident")
+# incident_id is the ServiceNow sys_id of the incident to fetch.
+response = APIIntegrations().execute_command_proxy(
+    definition_id="ServiceNow",
+    operation_id="GET__api_now_table_tablename_sys_id",
+    path={"tableName": "incident", "sys_id": incident_id},
+)
 if response["status_code"] >= 400:
     return Response(code=response["status_code"], errors=[APIError(code=response["status_code"], message=str(response["body"]))])
 incident = response["body"]["result"]   # ServiceNow's own JSON
