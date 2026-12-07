@@ -35,7 +35,7 @@ The CLI writes `manifest.yml`: each `create` command adds its capability, and de
 
 **Continuous Validation:**
 - Use `npx @redocly/cli lint` to validate OpenAPI specs — do NOT use Python, Ruby, or other language-specific YAML parsers
-- Use `foundry apps validate --no-prompt` to validate the manifest and schemas without deploying
+- Use `foundry apps validate --no-prompt` to validate the manifest and schemas without deploying. It isn't read-only: it fills in every empty `app_id` and `id` in `manifest.yml` without registering an app. In a `foundry-sample-*` repo, which commits blank IDs, run `git checkout manifest.yml` afterward and check `git diff --cached` for added `id:` or `app_id:` lines before committing
 - Use `foundry apps run` to validate the manifest on startup
 - Restart `foundry ui run` when permissions change
 - Test capability integration with minimal viable examples
