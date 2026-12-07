@@ -497,6 +497,14 @@ JSON=$(jq -n --arg cmd "if cd app; then foundry api-integrations create --spec a
 OUTPUT=$(run_hook "$HOOK" "$JSON")
 assert_contains "$OUTPUT" "wasn't adapted automatically" "3.7j cd in a conditional still suppresses relative rewrites"
 
+for cmd in "(cd app && foundry api-integrations create --spec api.yaml)" "{ cd app; foundry api-integrations create --spec api.yaml; }"; do
+  JSON=$(jq -n --arg cmd "$cmd" --arg cwd "$CWD_SPEC_DIR" \
+    '{hook_event_name: "PreToolUse", tool_name: "Bash", cwd: $cwd, tool_input: {command: $cmd}}')
+  OUTPUT=$(run_hook "$HOOK" "$JSON")
+  assert_contains "$OUTPUT" "wasn't adapted automatically" "3.7j cd at the start of ${cmd:0:1}...${cmd: -1} suppresses relative rewrites"
+  assert_equal "$(cat "$CWD_SPEC_DIR/api.yaml")" "$BEFORE_OUTER" "3.7j ${cmd:0:1}...${cmd: -1} leaves the starting directory's spec alone"
+done
+
 JSON=$(jq -n --arg cmd "cd app && foundry api-integrations create --name X --spec $CWD_SPEC_DIR/app/api.yaml --no-prompt" --arg cwd "$CWD_SPEC_DIR" \
   '{hook_event_name: "PreToolUse", tool_name: "Bash", cwd: $cwd, tool_input: {command: $cmd}}')
 OUTPUT=$(run_hook "$HOOK" "$JSON")

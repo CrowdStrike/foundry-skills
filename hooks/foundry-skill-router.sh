@@ -279,12 +279,16 @@ Proceeding with the corrected spec."
         fi
       done < <(printf '%s' "$TOOL_INPUT" | jq -Rrsj "$(cat <<'JQ'
 def command_text:
-  sub("^[\n;&|()\\x60[:space:]]*(?:(?:if|then|elif|else|do|while|until|!)[[:space:]]+)*(?:[A-Za-z_][A-Za-z0-9_]*=[^[:space:]]*[[:space:]]+)*"; "");
-. as $raw
+  sub("^[\n;&|(){}\\x60[:space:]]*(?:(?:if|then|elif|else|do|while|until|!)[[:space:]]+)*(?:[A-Za-z_][A-Za-z0-9_]*=[^[:space:]]*[[:space:]]+)*"; "");
+# Start with a newline so the first command begins with a separator like the
+# rest. An optional leading separator lets the first match be empty, which
+# skipped a command like (cd app && ...).
+"\n" + . as $raw
+| $raw
 | gsub("(?<heredoc><<-?[[:space:]]*[\"']?(?<w>[A-Za-z_][A-Za-z0-9_]*)[\"']?[^\n]*\n(?:[^\n]*\n)*?[[:space:]]*\\k<w>(?=[[:space:]]|\\)|$))"; " " * (.heredoc | length); "s")
 | gsub("(?<quoted>\"(?:\\\\.|[^\"\\\\])*\"|'[^']*')"; " " * (.quoted | length))
 | gsub("(?<continuation>\\\\\n)"; " " * (.continuation | length))
-| foreach (match("(?:^|[\n;&|()\\x60]+)[^\n;&|()\\x60]*"; "g") | . + {text: (.string | command_text)}) as $command
+| foreach (match("[\n;&|()\\x60]+[^\n;&|()\\x60]*"; "g") | . + {text: (.string | command_text)}) as $command
     (0;
      if $command.text | test("^(?:(?:builtin|command)[[:space:]]+)?(?:cd|pushd|popd)(?:[[:space:]]|$)") then 1 else . end;
      tostring as $changes_dir
