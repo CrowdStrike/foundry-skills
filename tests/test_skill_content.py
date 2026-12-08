@@ -1073,6 +1073,46 @@ class TestScopeTableCasesAndRtr:
         assert "`real-time-response-admin:write`" in content
 
 
+class TestFunctionIntegrationResponseShape:
+    """Evals read a function's integration reply from foundry-js's resources wrapper and failed every call.
+
+    The SKILL.md example agents copy is foundry-js, so the function shape must sit next to it.
+    """
+
+    API = "skills/api-integrations/SKILL.md"
+
+    def _calling_section(self):
+        section = re.search(r"^## Calling API Integrations\n(.*?)(?=^## )", _read_skill(self.API), re.M | re.S)
+        assert section, f"{self.API}: missing ## Calling API Integrations"
+        return section[1]
+
+    def test_python_example_reads_the_vendor_body_directly(self):
+        python = re.findall(r"```python\n(.*?)```", self._calling_section(), re.S)
+        assert any('execute_command_proxy' in block and 'response["body"]' in block for block in python), \
+            "the calling section needs a Python example that reads response[\"body\"]"
+        assert not any("resources" in block and "response_body" in block for block in python), \
+            "a Python example must not read the foundry-js resources[0].response_body wrapper"
+
+    def test_python_example_checks_the_status_before_reading_the_body(self):
+        """A comment saying to check isn't code an agent copies; the example must branch on it."""
+        python = [block for block in re.findall(r"```python\n(.*?)```", self._calling_section(), re.S)
+                  if "execute_command_proxy" in block]
+        assert python, "the calling section needs a Python execute_command_proxy example"
+        block = python[0]
+        check = re.search(r'^if response\["status_code"\] >= 400:\n +return ', block, re.M)
+        assert check, "the example must return on response[\"status_code\"] >= 400"
+        assert check.start() < block.index('response["body"]["result"]'), "check the status before reading the body"
+
+    def test_python_example_supplies_the_servicenow_operation_and_path(self):
+        section = self._calling_section()
+        assert 'operation_id="GET__api_now_table_tablename_sys_id"' in section
+        assert 'path={"tableName": "incident", "sys_id": incident_id}' in section
+
+    def test_says_the_resources_wrapper_is_foundry_js_only(self):
+        assert re.search(r"`resources\[0\]\.response_body` wrapper is foundry-js only", self._calling_section())
+
+
+
 class TestFoundryJsExamples:
     """foundry-js examples must match the SDK (0.22.0 dist/*.d.ts and the foundryjs-demo sample)."""
 
