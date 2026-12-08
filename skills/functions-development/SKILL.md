@@ -328,7 +328,7 @@ response = api.execute_command_proxy(
 )
 ```
 
-**Why the proxy?** The platform manages OAuth tokens, rate limiting, and audit logging for registered integrations. Raw HTTP calls bypass all of this — while they can work with hardcoded or env-var credentials, those values are stored unencrypted and visible to anyone who exports the app.
+**Why the proxy?** The platform manages OAuth tokens and audit logging for registered integrations. It doesn't absorb the vendor's own rate limit: a 429 comes back in `response["status_code"]`, so a function that calls a vendor once per indicator should cache repeats, cap lookups per run, and back off on 429 (see the api-integrations calling-patterns reference). Raw HTTP calls bypass all of this — while they can work with hardcoded or env-var credentials, those values are stored unencrypted and visible to anyone who exports the app.
 
 **Local testing note:** When testing locally, you may need the UUID `definition_id` from `manifest.yml` (assigned by the platform). In production, the human-readable integration name (e.g., `"ZscalerAPI"`) works as the `definition_id` value.
 
