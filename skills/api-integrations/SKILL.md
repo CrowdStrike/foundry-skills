@@ -224,7 +224,7 @@ const statusCode = response.resources?.[0]?.status_code;
 const body = response.resources?.[0]?.response_body;
 ```
 
-**Functions get the vendor JSON directly.** Read `response["body"]` in FalconPy and `response.Payload` in Go. The `resources[0].response_body` wrapper is foundry-js only:
+**Functions use the proxy and get the vendor JSON:** `response["body"]` (Go: `response.Payload`). `execute_command` returns the foundry-js `resources[0].response_body` wrapper:
 
 ```python
 # incident_id is the ServiceNow sys_id of the incident to fetch.

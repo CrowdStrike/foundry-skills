@@ -1181,8 +1181,24 @@ class TestFunctionIntegrationResponseShape:
         assert 'operation_id="GET__api_now_table_tablename_sys_id"' in section
         assert 'path={"tableName": "incident", "sys_id": incident_id}' in section
 
-    def test_says_the_resources_wrapper_is_foundry_js_only(self):
-        assert re.search(r"`resources\[0\]\.response_body` wrapper is foundry-js only", self._calling_section())
+    def test_ties_the_wrapper_to_the_non_proxy_method(self):
+        """FalconPy's execute_command returns the wrapper too, so it isn't foundry-js only."""
+        section = self._calling_section()
+        assert "foundry-js only" not in section
+        assert re.search(r"`execute_command` returns the foundry-js `resources\[0\]\.response_body` wrapper", section)
+
+    def test_calling_patterns_gives_both_falconpy_shapes(self):
+        content = _read_skill("skills/api-integrations/references/calling-patterns.md")
+        python = content[content.index("## Python Functions"):]
+        intro = python.split("```", 1)[0]
+        assert 'response["body"]["resources"][0]["response_body"]' in intro
+        row = next(line for line in content.splitlines() if line.startswith("| **Response structure**"))
+        assert "`execute_command_proxy`" in row and "`execute_command`" in row
+
+    def test_execute_command_sample_names_its_wrapped_reply(self):
+        line = next(line for line in _read_skill("skills/functions-development/SKILL.md").splitlines()
+                    if "foundry-sample-openrouter-toolkit" in line)
+        assert "`execute_command` variant" in line and "`body.resources[0].response_body`" in line
 
 
 
@@ -1220,13 +1236,14 @@ class TestUseCaseIntegrationReplies:
         assert check, "the example must return on response[\"status_code\"] >= 400"
         assert check.start() < block.index('response["body"]["result"]')
 
-    def test_python_functions_says_the_wrapper_is_foundry_js_only(self):
-        """The prose after the example must name the wrapper and tie it to foundry-js, not to functions."""
+    def test_python_functions_ties_the_wrapper_to_execute_command(self):
+        """The prose after the example must name the wrapper and say which calls return it."""
         content = _read_skill("use-cases/python-functions.md")
         after = content[content.index("execute_command_proxy("):]
         prose = after[after.index("```\n") + 4:].split("```", 1)[0]
         assert "`resources[0].response_body`" in prose
         assert "foundry-js" in prose
+        assert "`execute_command`" in prose
         assert '`response["body"]`' in prose
 
 
