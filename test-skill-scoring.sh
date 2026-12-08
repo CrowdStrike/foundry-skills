@@ -140,6 +140,79 @@ assert_eq "other errors, successes, and assistant text don't count" "" "$(list_h
 assert_eq "a missing log has no blocks" "" "$(list_hook_blocks "$TMP_DIR/nope.log")"
 
 # ══════════════════════════════════════════════════════════════
+# run-ab-test.sh runs a copy of test-skill.sh outside the repo
+# ══════════════════════════════════════════════════════════════
+# test-skill.sh loads files from its own directory ($SCRIPT_DIR/...), so the
+# copy run-ab-test.sh makes needs each of them beside it. A copy without
+# hooks/manual-structure.sh died before its first trial and left the baseline
+# unrun (#219). Build the runner dir with run-ab-test.sh's own copy block.
+# shellcheck disable=SC2034  # read by the eval'd copy block
+AB_RESULTS_DIR="$TMP_DIR/ab"
+# shellcheck disable=SC2034
+REPO_ROOT="$SCRIPT_DIR"
+RUNNER=""
+eval "$(sed -n '/^RUNNER_DIR=/,/^RUNNER=/p' "$SCRIPT_DIR/run-ab-test.sh")"
+assert_eq "run-ab-test.sh copies the runner into its own dir" "$TMP_DIR/ab/runner/test-skill.sh" "$RUNNER"
+runner_dir=$(dirname "${RUNNER:-$TMP_DIR/none/x}")
+# Every file test-skill.sh reads relative to itself, taken from test-skill.sh.
+needed=$(grep -oE '"\$SCRIPT_DIR/[A-Za-z0-9_./-]+"' "$SCRIPT_DIR/test-skill.sh" | tr -d '"' | sed 's#^\$SCRIPT_DIR/##' | sort -u)
+assert_eq "test-skill.sh still loads its hook helper and schema" "hooks/manual-structure.sh test-result-schema.json" "$(echo $needed)"
+missing=""
+for f in $needed; do [ -f "$runner_dir/$f" ] || missing="$missing $f"; done
+assert_eq "the copied runner has every file test-skill.sh loads" "" "${missing# }"
+
+# Exercise the whole A/B driver with local stubs, not real Claude or Foundry.
+AB_FIXTURE="$TMP_DIR/ab-fixture"
+mkdir -p "$AB_FIXTURE/repo/hooks" "$AB_FIXTURE/bin" "$AB_FIXTURE/results"
+cp "$SCRIPT_DIR/run-ab-test.sh" "$AB_FIXTURE/repo/"
+touch "$AB_FIXTURE/repo/test-result-schema.json" "$AB_FIXTURE/repo/hooks/manual-structure.sh"
+printf '#!/usr/bin/env bash\nexit 0\n' > "$AB_FIXTURE/bin/claude"
+cat > "$AB_FIXTURE/repo/test-skill.sh" <<'STUB'
+#!/usr/bin/env bash
+if [[ " $* " == *" --baseline "* ]]; then
+  echo GREEN >> "$AB_CALLS"
+else
+  echo RED >> "$AB_CALLS"
+  echo '{"token_source":"result_event"}' > "$2"
+  exit "$STUB_RED_EXIT"
+fi
+STUB
+chmod +x "$AB_FIXTURE/bin/claude"
+(
+  set -e
+  cd "$AB_FIXTURE/repo"
+  git init -q -b main
+  git add .
+  git -c user.name=test -c user.email=test@example.com commit -qm baseline
+  echo '# local branch change' >> hooks/manual-structure.sh
+) || exit 1
+export AB_CALLS="$AB_FIXTURE/calls" FOUNDRY_AB_RESULTS_DIR="$AB_FIXTURE/results"
+run_ab() {
+  PATH="$AB_FIXTURE/bin:$PATH" STUB_RED_EXIT="$1" bash "$AB_FIXTURE/repo/run-ab-test.sh" \
+    1 > "$AB_FIXTURE/out" 2>&1
+}
+ab_rc=0
+run_ab 2 || ab_rc=$?
+assert_eq "API failure retains exit 2" 2 "$ab_rc"
+assert_eq "failed RED phase runs alone" RED "$(cat "$AB_CALLS")"
+cache_state=absent
+[ ! -e "$FOUNDRY_AB_RESULTS_DIR/baseline-main-sha" ] || cache_state=present
+assert_eq "failed RED phase never stamps the cache" absent "$cache_state"
+: > "$AB_CALLS"
+ab_rc=0
+run_ab 0 || ab_rc=$?
+assert_eq "retry succeeds" 0 "$ab_rc"
+assert_eq "retry reruns RED before GREEN" $'RED\nGREEN' "$(cat "$AB_CALLS")"
+: > "$AB_CALLS"
+ab_rc=0
+PATH="$AB_FIXTURE/bin:$PATH" STUB_RED_EXIT=0 bash "$AB_FIXTURE/repo/run-ab-test.sh" \
+  --no-skill --timeout 10 > "$AB_FIXTURE/out" 2>&1 || ab_rc=$?
+assert_eq "successful no-skill RED can run GREEN" 0 "$ab_rc"
+cache_state=absent
+[ ! -e "$FOUNDRY_AB_RESULTS_DIR/baseline-main-sha" ] || cache_state=present
+assert_eq "no-skill RED invalidates the normal cache" absent "$cache_state"
+
+# ══════════════════════════════════════════════════════════════
 # Summary
 # ══════════════════════════════════════════════════════════════
 echo ""

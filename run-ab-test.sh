@@ -59,7 +59,7 @@ while [[ $# -gt 0 ]]; do
 done
 
 REPO_ROOT="$(cd "$(dirname "$0")" && pwd)"
-AB_RESULTS_DIR="/tmp/foundry-skill-ab"
+AB_RESULTS_DIR="${FOUNDRY_AB_RESULTS_DIR:-/tmp/foundry-skill-ab}"
 RED_DIR="$AB_RESULTS_DIR/red-runs"
 GREEN_DIR="$AB_RESULTS_DIR/green-runs"
 BASELINE_JSON="$AB_RESULTS_DIR/baseline.json"
@@ -71,7 +71,7 @@ BASELINE_JSON="$AB_RESULTS_DIR/baseline.json"
 # The script runs on with an empty baseline and exits 0 having printed nothing,
 # which reads as "the script did nothing" rather than "that ref is not here".
 if [ "$NO_SKILL" != "1" ]; then
-  if ! git -C "$REPO_ROOT" rev-parse --verify --quiet "${BASELINE_REF}^{commit}" >/dev/null 2>&1; then
+  if ! CURRENT_BASELINE_SHA=$(git -C "$REPO_ROOT" rev-parse --verify --quiet "${BASELINE_REF}^{commit}"); then
     echo "ERROR: baseline ref '$BASELINE_REF' does not exist in $REPO_ROOT" >&2
     echo "" >&2
     echo "  Release tags available here:" >&2
@@ -126,16 +126,21 @@ extract_green() {
   fi
 }
 
-# Copy test-skill.sh and its schema to /tmp so it works regardless of branch
-cp "$REPO_ROOT/test-skill.sh" /tmp/test-skill-enhanced.sh
-cp "$REPO_ROOT/test-result-schema.json" /tmp/test-result-schema.json
-chmod +x /tmp/test-skill-enhanced.sh
+# Copy test-skill.sh, with the schema and hook helper it loads from its own
+# directory, to a private dir so it works regardless of branch. It resolves both
+# relative to itself, so they must keep the repo's layout next to it.
+RUNNER_DIR="$AB_RESULTS_DIR/runner"
+rm -rf "$RUNNER_DIR"
+mkdir -p "$RUNNER_DIR/hooks"
+cp "$REPO_ROOT/test-skill.sh" "$RUNNER_DIR/test-skill.sh"
+cp "$REPO_ROOT/test-result-schema.json" "$RUNNER_DIR/test-result-schema.json"
+cp "$REPO_ROOT/hooks/manual-structure.sh" "$RUNNER_DIR/hooks/manual-structure.sh"
+chmod +x "$RUNNER_DIR/test-skill.sh"
+RUNNER="$RUNNER_DIR/test-skill.sh"
 
 # ── Baseline staleness check ─────────────────────────────────
 SKIP_RED=0
 if [ "$NO_SKILL" != "1" ] && [ "$FRESH" != "1" ]; then
-  CURRENT_BASELINE_SHA=$(git -C "$REPO_ROOT" rev-parse "$BASELINE_REF" 2>/dev/null)
-
   if [ -f "$BASELINE_JSON" ] && [ -f "$BASELINE_SHA_FILE" ]; then
     CACHED_SHA=$(cat "$BASELINE_SHA_FILE")
     # A baseline saved before test-skill.sh read tokens from the result event
@@ -181,7 +186,7 @@ if [ "$NO_SKILL" != "1" ]; then
     rm -rf "$MAIN_EXTRACT_DIR"
     mkdir -p "$MAIN_EXTRACT_DIR"
     # Extract the full plugin structure (skills, hooks, .claude-plugin, CLAUDE.md, etc.)
-    git -C "$REPO_ROOT" archive "$BASELINE_REF" | tar -x -C "$MAIN_EXTRACT_DIR"
+    git -C "$REPO_ROOT" archive "$CURRENT_BASELINE_SHA" | tar -x -C "$MAIN_EXTRACT_DIR"
     echo "  Extracted to: $MAIN_EXTRACT_DIR"
     echo ""
   fi
@@ -223,7 +228,7 @@ if [ "$NO_SKILL" != "1" ]; then
     echo "Extracting $BASELINE_REF for pre-flight check..."
     rm -rf "$MAIN_EXTRACT_DIR"
     mkdir -p "$MAIN_EXTRACT_DIR"
-    git -C "$REPO_ROOT" archive "$BASELINE_REF" | tar -x -C "$MAIN_EXTRACT_DIR"
+    git -C "$REPO_ROOT" archive "$CURRENT_BASELINE_SHA" | tar -x -C "$MAIN_EXTRACT_DIR"
   fi
 
   PREFLIGHT_DIFF=0
@@ -301,11 +306,15 @@ if [ ${#ENABLED_FOUNDRY_PLUGINS[@]} -gt 0 ]; then
     claude plugin disable "$plugin" 2>/dev/null || true
   done
   # Re-enable on exit (even if interrupted)
-  trap 'echo ""; [ -n "${TIMER_PID:-}" ] && kill "$TIMER_PID" 2>/dev/null || true; echo "Re-enabling Foundry plugins..."; for p in "${ENABLED_FOUNDRY_PLUGINS[@]}"; do echo "  Enabling: $p"; claude plugin enable "$p" 2>/dev/null || true; done' EXIT
+  trap 'echo ""; echo "Re-enabling Foundry plugins..."; for p in "${ENABLED_FOUNDRY_PLUGINS[@]}"; do echo "  Enabling: $p"; claude plugin enable "$p" 2>/dev/null || true; done' EXIT
   echo ""
 fi
 
 # ── RED Phase ─────────────────────────────────────────────────
+if [ "$SKIP_RED" != "1" ]; then
+  # Invalidate before writing RED results, including in --no-skill mode.
+  rm -f "$BASELINE_JSON" "$BASELINE_SHA_FILE"
+fi
 if [ "$SKIP_RED" = "1" ]; then
   echo "========================================="
   echo "  RED PHASE: Skipped (using cached baseline)"
@@ -322,18 +331,17 @@ elif [ "$NO_SKILL" = "1" ]; then
   echo "  Running 1 baseline test with ${BASELINE_TIMEOUT}s timeout..."
   echo ""
 
-  # Run with timeout (macOS compatible: background + kill)
-  /tmp/test-skill-enhanced.sh --save "$BASELINE_JSON" --runs 1 --dir "$RED_DIR" --no-plugin --skip-plugin-manage &
-  TEST_PID=$!
-  ( sleep "$BASELINE_TIMEOUT" && kill "$TEST_PID" 2>/dev/null && echo "" && echo "  Baseline timed out after ${BASELINE_TIMEOUT}s" ) &
-  TIMER_PID=$!
-  if wait "$TEST_PID" 2>/dev/null; then
-    RED_EXIT=0
-  else
-    RED_EXIT=$?
+  TIMEOUT_BIN=$(command -v timeout || command -v gtimeout || true)
+  if [ -z "$TIMEOUT_BIN" ]; then
+    echo "ERROR: --no-skill needs 'timeout' or 'gtimeout' (brew install coreutils)" >&2
+    exit 1
   fi
-  kill "$TIMER_PID" 2>/dev/null || true
-  wait "$TIMER_PID" 2>/dev/null || true
+  RED_EXIT=0
+  "$TIMEOUT_BIN" --kill-after=5s "$BASELINE_TIMEOUT" \
+    "$RUNNER" --save "$BASELINE_JSON" --runs 1 --dir "$RED_DIR" --no-plugin --skip-plugin-manage || RED_EXIT=$?
+  if [ "$RED_EXIT" -eq 124 ] || [ "$RED_EXIT" -eq 137 ]; then
+    echo "  Baseline timed out after ${BASELINE_TIMEOUT}s"
+  fi
 
 else
   echo "========================================="
@@ -341,29 +349,38 @@ else
   echo "========================================="
   echo ""
 
-  if /tmp/test-skill-enhanced.sh --save "$BASELINE_JSON" --runs "$RUNS" --dir "$RED_DIR" \
+  if "$RUNNER" --save "$BASELINE_JSON" --runs "$RUNS" --dir "$RED_DIR" \
     --plugin-dir "$MAIN_EXTRACT_DIR" --skip-plugin-manage; then
     RED_EXIT=0
   else
     RED_EXIT=$?
   fi
 
-  # Save baseline SHA so we can detect staleness later
-  git -C "$REPO_ROOT" rev-parse "$BASELINE_REF" > "$BASELINE_SHA_FILE"
-  echo ""
-  echo "  Baseline SHA saved: $(cat "$BASELINE_SHA_FILE")"
 fi
 
 if [ "$SKIP_RED" != "1" ]; then
-  echo ""
-  echo "Baseline saved to: $BASELINE_JSON"
-  echo ""
+  if [ "$RED_EXIT" = 0 ] && ! jq -e '.token_source == "result_event"' "$BASELINE_JSON" >/dev/null 2>&1; then
+    echo "  RED did not produce a usable baseline."
+    RED_EXIT=1
+  fi
 
   # Clean up RED phase apps from Foundry cloud so GREEN phase can use same names
   echo "Cleaning up RED phase apps from Falcon console..."
   cleanup_phase_apps "$RED_DIR"
   echo "  Done."
   echo ""
+fi
+
+# A failed RED phase has no usable baseline. Do not start GREEN.
+if [ "${RED_EXIT:-0}" -ne 0 ] && [ "${RED_EXIT:-0}" -ne 2 ]; then
+  echo ""
+  echo "========================================="
+  echo "  ABORTING: the $BASELINE_REF baseline failed (exit $RED_EXIT)"
+  echo "========================================="
+  echo "  See the error above. GREEN is skipped."
+  rm -f "$BASELINE_JSON"
+  echo ""
+  exit "$RED_EXIT"
 fi
 
 # Abort if the API was unreachable during the RED phase
@@ -376,7 +393,16 @@ if [ "${RED_EXIT:-0}" -eq 2 ]; then
   echo "  since the comparison would be meaningless."
   echo "  Check https://status.claude.com and retry."
   echo ""
+  rm -f "$BASELINE_JSON"
   exit 2
+fi
+
+if [ "$SKIP_RED" != "1" ]; then
+  if [ "$NO_SKILL" != "1" ]; then
+    printf '%s\n' "$CURRENT_BASELINE_SHA" > "$BASELINE_SHA_FILE"
+    echo "  Baseline SHA saved: $(cat "$BASELINE_SHA_FILE")"
+  fi
+  echo "Baseline saved to: $BASELINE_JSON"
 fi
 
 # ── GREEN Phase: local branch ────────────────────────────────
@@ -394,7 +420,7 @@ echo "  GREEN PHASE: Local branch skills"
 echo "========================================="
 echo ""
 
-/tmp/test-skill-enhanced.sh --save "$OPTIMIZED_JSON" --baseline "$BASELINE_JSON" --runs "$RUNS" --dir "$GREEN_DIR" \
+"$RUNNER" --save "$OPTIMIZED_JSON" --baseline "$BASELINE_JSON" --runs "$RUNS" --dir "$GREEN_DIR" \
   --plugin-dir "$GREEN_EXTRACT_DIR" --skip-plugin-manage
 
 echo ""
