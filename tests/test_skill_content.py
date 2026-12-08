@@ -1186,6 +1186,19 @@ class TestFunctionIntegrationResponseShape:
 
 
 
+class TestIntegrationRateLimits:
+    """Eval judges flagged functions that call a vendor per indicator with no 429 handling."""
+
+    @pytest.mark.parametrize("path", ["use-cases/python-functions.md",
+                                      "skills/api-integrations/references/calling-patterns.md"])
+    def test_says_how_to_handle_a_vendor_429(self, path):
+        content = _read_skill(path)
+        line = next(l for l in content.splitlines() if "rate limits" in l.lower() and "429" in l)
+        assert 'response["headers"]["Retry-After"]' in line
+        assert "timeout" in line and "cache" in line and "cap" in line
+        assert "_retry_after_seconds" in line
+
+
 class TestFoundryJsExamples:
     """foundry-js examples must match the SDK (0.22.0 dist/*.d.ts and the foundryjs-demo sample)."""
 
