@@ -526,6 +526,36 @@ class TestAIAgentsSkill:
         assert "no preamble" in content
 
 
+class TestJsonOutputPreamble:
+    """A preamble before JSON isn't a long-reply problem, so parsed agents should use text output."""
+
+    SCHEMA = "skills/ai-agents-development/references/manifest-schema.md"
+
+    def _section(self):
+        content = _read_skill(self.SCHEMA)
+        start = content.index("### Output format json")
+        end = content.index("\n### ", start + 1)
+        return content[start:end]
+
+    def test_says_a_preamble_happens_on_short_replies(self):
+        assert re.search(r"reply size isn't the cause", self._section())
+
+    def test_recommends_text_output_whenever_code_parses(self):
+        assert re.search(r"whenever code parses the reply, use `output_format: text`", self._section())
+
+    def test_points_to_the_discarded_reply_in_the_trace(self):
+        section = self._section()
+        assert "`aw_agent.output`" in section
+        assert "`aw_agent_response` span" in section
+
+    def test_skill_links_resolve_to_the_section(self):
+        skill = _read_skill("skills/ai-agents-development/SKILL.md")
+        links = re.findall(r"manifest-schema\.md#(output-format-json[\w-]*)", skill)
+        heading = re.search(r"^### (Output format json.*)$", _read_skill(self.SCHEMA), re.M).group(1)
+        anchor = re.sub(r"[^\w\s-]", "", heading.lower()).replace(" ", "-")
+        assert links and set(links) == {anchor}
+
+
 # ── Agent tool exposure is documented on both sides ──────────────────────────
 
 
