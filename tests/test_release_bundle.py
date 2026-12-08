@@ -3,6 +3,7 @@
 import json
 import shutil
 import subprocess
+import zipfile
 from pathlib import Path
 
 INTERFACE = {
@@ -12,7 +13,10 @@ INTERFACE = {
 }
 
 
-def _bundle(tmp_path, interface, ref="feature/slash"):
+LAUNCHER = ("scripts/python.sh", "scripts/python-detect.sh", "scripts/setup-python-venv.sh")
+
+
+def _bundle(tmp_path, interface, ref="feature/slash", launcher=LAUNCHER):
     repo = Path(__file__).resolve().parents[1]
     shutil.copy2(repo / "release.sh", tmp_path / "release.sh")
     (tmp_path / ".codex-plugin").mkdir()
@@ -25,6 +29,9 @@ def _bundle(tmp_path, interface, ref="feature/slash"):
     (tmp_path / "use-cases" / "example.md").write_text("# Example\n")
     for name in ("LICENSE", "README.md", "requirements.txt"):
         (tmp_path / name).write_text(f"{name}\n")
+    (tmp_path / "scripts").mkdir()
+    for name in launcher:
+        shutil.copy2(repo / name, tmp_path / name)
 
     def git(*args):
         subprocess.run(["git", *args], cwd=tmp_path, check=True, capture_output=True)
@@ -42,6 +49,24 @@ def test_bundle_from_slash_branch_uses_a_flat_filename(tmp_path):
     result = _bundle(tmp_path, INTERFACE)
     assert result.returncode == 0, result.stdout + result.stderr
     assert (tmp_path / "crowdstrike-falcon-foundry-feature-slash.zip").is_file()
+
+
+def test_bundle_ships_the_python_launcher(tmp_path):
+    """api-integrations tells users to run <plugin-root>/scripts/python.sh from the bundle."""
+    assert _bundle(tmp_path, INTERFACE).returncode == 0
+    with zipfile.ZipFile(tmp_path / "crowdstrike-falcon-foundry-feature-slash.zip") as zf:
+        names = set(zf.namelist())
+    assert set(LAUNCHER) <= names
+    assert not any(n.startswith("scripts/") and not n.endswith("/") and n not in LAUNCHER for n in names)
+
+
+def test_bundle_fails_when_the_venv_setup_script_is_missing(tmp_path):
+    """python.sh calls setup-python-venv.sh, so a bundle without it can't build the venv."""
+    launcher = tuple(n for n in LAUNCHER if n != "scripts/setup-python-venv.sh")
+    result = _bundle(tmp_path, INTERFACE, launcher=launcher)
+    assert result.returncode != 0
+    assert "setup-python-venv.sh" in result.stdout + result.stderr
+    assert not (tmp_path / "crowdstrike-falcon-foundry-feature-slash.zip").exists()
 
 
 def test_bundle_fails_without_a_support_url(tmp_path):
