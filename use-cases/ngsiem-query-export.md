@@ -1,8 +1,8 @@
 ---
 name: ngsiem-query-export
-description: Export Next-Gen SIEM query results to CSV using FoundryLogScale in functions or Event Query in workflows
+description: Export Next-Gen SIEM query results to CSV using the NGSIEM search API in functions or Event Query in workflows
 source: https://www.crowdstrike.com/tech-hub/ng-siem/exporting-falcon-next-gen-siem-query-results-to-csv-with-falcon-foundry/
-skills: [functions-development, workflows-development, collections-development]
+skills: [functions-falcon-api, functions-development, workflows-development, collections-development]
 capabilities: [function, workflow, collection, api-integration]
 ---
 
@@ -21,10 +21,10 @@ User needs to export Next-Gen SIEM (LogScale) query results — as CSV files, lo
 | Query complexity | Dynamic queries, multiple repos | Single Event Query action |
 | Processing | Transform/filter before export | Direct pipe to next action |
 
-### Function-Based (FoundryLogScale SDK)
+### Function-Based (NGSIEM search API)
 
-1. **Import FoundryLogScale** from `falconpy` and declare its scopes (see Gotchas).
-2. **Choose sync or async** based on expected result size.
+1. **Query with FalconPy's `NGSIEM`**: `start_search` on `repository="search-all"`, then poll `get_search_status`. Put `#repo=<name>` in the query to narrow it (for example `#repo=fusion` for workflow executions). Declare `humio-auth-proxy:read`.
+2. **Check each response's `status_code`** before reading it, and stop polling after a timeout.
 3. **Convert to CSV** using Python's `csv.DictWriter` with `extrasaction='ignore'`.
 4. **Clean up `/tmp` files** in a `finally` block — containers reuse `/tmp` across invocations.
 5. **Send results** to lookup file, collection, or API integration.
@@ -38,67 +38,33 @@ User needs to export Next-Gen SIEM (LogScale) query results — as CSV files, lo
 
 ## Key Code
 
-**Synchronous LogScale query (small results):**
-```python
-from falconpy import FoundryLogScale
+**Query Falcon Next-Gen SIEM:**
 
-def _first_resource(response, action):
-    """Return resources[0], or raise with the API's own error when the request was rejected."""
-    resources = response["body"].get("resources") or []
-    if response["status_code"] != 200 or not resources:
-        errors = response["body"].get("errors") or [{}]
-        raise RuntimeError(f"{action} failed ({response['status_code']}): "
-                           f"{errors[0].get('message', 'no resources returned')}")
-    return resources[0]
+Start a search job, then poll it until it's done. `functions-falcon-api` has the same pattern as `run_logscale_query`:
 
-def query_logscale_sync(query_string, repo="search-all", start="24h", end="now"):
-    logscale = FoundryLogScale()
-    response = logscale.execute_dynamic(mode="sync",
-                                        repo_or_view=repo,
-                                        search_query=query_string,
-                                        start=start,
-                                        end=end)
-    return _first_resource(response, "search")["events"]
-```
-
-**Asynchronous LogScale query (large results):**
 ```python
 import time
-from falconpy import FoundryLogScale
+from falconpy import NGSIEM
 
-def query_logscale_async(query_string, repo="search-all", page_size=1000):
-    logscale = FoundryLogScale()
+def query_ngsiem(query_string, start="24h", max_wait=40):
+    ngsiem = NGSIEM()
+    payload = {"queryString": query_string, "start": start, "end": "now", "isLive": False}
+    started = ngsiem.start_search(repository="search-all", search=payload)
+    if started["status_code"] >= 300:
+        detail = started.get("resources", started.get("body"))
+        raise RuntimeError(f"start_search failed ({started['status_code']}): {detail}")
+    job_id = started["resources"]["id"]      # start_search returns "resources"
 
-    # Start async job
-    response = logscale.execute_dynamic(mode="async",
-                                        repo_or_view=repo,
-                                        search_query=query_string,
-                                        start="7d",
-                                        end="now")
-    job_id = _first_resource(response, "search start")["job_status"]["job_id"]
+    for _ in range(int(max_wait / 1.5)):
+        time.sleep(1.5)
+        status = ngsiem.get_search_status(repository="search-all", id=job_id)
+        if status["status_code"] >= 300:
+            raise RuntimeError(f"get_search_status failed ({status['status_code']}): {status['body']}")
+        if status["body"].get("done"):      # get_search_status returns "body"
+            return status["body"].get("events", [])
+    raise TimeoutError(f"search {job_id} did not finish in {max_wait}s")
 
-    # Poll until complete; job_status_only drops the rows from each poll.
-    # foundry-sample-scalable-rtr checks for "complete"; the Tech Hub post checks "completed".
-    for _ in range(60):
-        status = logscale.get_search_results(job_id=job_id, job_status_only=True)
-        if _first_resource(status, "status check")["job_status"].get("status") in ("complete", "completed"):
-            break
-        time.sleep(2)
-    else:
-        raise TimeoutError(f"search job {job_id} did not finish")
-
-    # Page through the results the way foundry-sample-scalable-rtr does: raise the offset by
-    # what has been collected, de-duplicate by @id, and stop when a page adds nothing new.
-    # The API ignores the limit once the offset passes the matched total, so a short page
-    # isn't a reliable end marker.
-    events = {}
-    while True:
-        page = logscale.get_search_results(job_id=job_id, limit=str(page_size), offset=str(len(events)))
-        found = len(events)
-        for event in _first_resource(page, "results page").get("events", []):
-            events[event["@id"]] = event
-        if len(events) == found:
-            return list(events.values())
+events = query_ngsiem("#repo=fusion | groupBy(status)")
 ```
 
 **CSV conversion with field filtering:**
@@ -184,8 +150,8 @@ actions:
 - **`extrasaction='ignore'`** is critical for CSV conversion. LogScale results contain metadata fields not in your fieldnames list — without this, `DictWriter` raises `ValueError`.
 - **Clean up `/tmp` in `finally` blocks.** Foundry function containers persist `/tmp` across invocations. Leaked files cause disk pressure and stale data.
 - **Large lookup files:** rebuilding and re-uploading a whole large file on every run is slow and memory-heavy. For large or growing exports, write only new or changed rows in bounded batches and merge them with `NGSIEM.update_lookup_file_entries()` (`update_mode="update"` with key columns), which needs `ngsiem-lookup-files:write`. Uploads are also rate limited to 5 per 30 seconds.
-- **`mode="sync"` vs `mode="async"`:** Sync blocks until results return (fast for <10K events). Async returns a job ID for polling (required for large/slow queries).
-- **Scope requirements:** `FoundryLogScale` needs `app-logs:write` for `execute_dynamic` and `app-logs:read` for `get_search_results`, as [foundry-sample-logscale](https://github.com/CrowdStrike/foundry-sample-logscale) declares. `humio-auth-proxy:read`, which the Tech Hub post names, covers the NGSIEM `/humio/` calls, so declaring only it gives a `403` from `execute_dynamic`. `NGSIEM.upload_file()` needs `humio-auth-proxy:write`, and `update_lookup_file_entries()` also needs `ngsiem-lookup-files:write`.
+- **Use `NGSIEM`, not `FoundryLogScale`, for ad hoc queries.** `FoundryLogScale` (and foundry-js `falcon.logscale`) works on the app's own repository: ingesting, reading it back, and running the app's saved searches, as [foundry-sample-logscale](https://github.com/CrowdStrike/foundry-sample-logscale) does. Search `repository="search-all"` and narrow with `#repo=` in the query, because a specific repository name returns `403` inside Foundry.
+- **Scope requirements:** `NGSIEM` searches need `humio-auth-proxy:read`. `NGSIEM.upload_file()` needs `humio-auth-proxy:write`, and `update_lookup_file_entries()` also needs `ngsiem-lookup-files:write`.
 - **Workflow "Output files only":** If set to `true`, JSON result fields are empty — downstream actions can only use the CSV file. Set to `false` to preserve both.
 - **Live enrichment after upload:** Use `| match(file="export.csv", field=ComputerName)` in LogScale queries to join lookup columns to matching events.
 - **Collection writes are individual** — `PutObject` handles one record at a time. For bulk inserts, iterate. Consider batching in a function rather than doing one-per-workflow-step.

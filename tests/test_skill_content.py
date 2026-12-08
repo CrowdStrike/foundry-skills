@@ -109,6 +109,49 @@ class TestNGSIEMQueryRecipe:
 # ── Function I/O schema requirements (functions-development) ────────────────
 
 
+class TestNGSIEMQueryUseCase:
+    """Agents that picked this use case copied FoundryLogScale.execute_dynamic and failed the query eval.
+
+    functions-falcon-api and the published samples query with NGSIEM on search-all.
+    """
+
+    USE_CASE = "use-cases/ngsiem-query-export.md"
+
+    def _python(self):
+        return re.findall(r"```python\n(.*?)```", _read_skill(self.USE_CASE), re.S)
+
+    def test_query_examples_use_ngsiem_on_search_all(self):
+        queries = [block for block in self._python() if "start_search" in block]
+        assert queries, f"{self.USE_CASE}: no NGSIEM start_search example"
+        assert all('repository="search-all"' in block for block in queries)
+
+    @pytest.mark.parametrize("payload_key", ["resources", "body"])
+    def test_start_error_surfaces_the_sdk_message(self, monkeypatch, payload_key):
+        # Imported here so this PR doesn't edit the shared import block.
+        import sys  # pylint: disable=import-outside-toplevel
+        from types import SimpleNamespace  # pylint: disable=import-outside-toplevel
+        from unittest.mock import Mock  # pylint: disable=import-outside-toplevel
+
+        client = Mock()
+        client.start_search.return_value = {
+            "status_code": 403, payload_key: {"errors": [{"message": "Forbidden"}]},
+        }
+        monkeypatch.setitem(sys.modules, "falconpy", SimpleNamespace(NGSIEM=lambda: client))
+        query_example = next(block for block in self._python() if "def query_ngsiem" in block)
+        with pytest.raises(RuntimeError, match=r"start_search failed \(403\).*Forbidden"):
+            exec(query_example, {})
+        client.get_search_status.assert_not_called()
+
+    def test_no_example_queries_with_foundry_logscale(self):
+        for block in self._python():
+            assert "execute_dynamic" not in block, f"{self.USE_CASE}: query with NGSIEM, not FoundryLogScale.execute_dynamic"
+
+    def test_description_names_the_ngsiem_search_api(self):
+        description = re.search(r"^description: (.*)$", _read_skill(self.USE_CASE), re.M)[1]
+        assert "NGSIEM" in description and "FoundryLogScale" not in description
+
+
+
 class TestFunctionSchemaRequirements:
     """Verify function schema guidance covers Jeevan's Problem 3."""
 

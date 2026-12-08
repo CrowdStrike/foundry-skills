@@ -176,7 +176,7 @@ response = logscale.execute(name="Query By Execution ID",
 job_id = response["body"]["resources"][0]["job_status"]["job_id"]
 ```
 
-The call returns a job ID in `resources[0].job_status.job_id`. Poll `get_search_results(job_id=..., job_status_only=True)` until the job's status is complete, then read rows from `resources[0].events`, paging with `limit` and `offset` (the `ngsiem-query-export` use case has a paging loop). A plain API client gets a `403` ("saved-searches endpoints are only available for Foundry Applications"), so run this from a function in an installed app. The scalable-rtr sample does this in Go with gofalcon's `foundry_logscale.Execute` and `GetSearchResults` (`functions/job_history/searchc/client.go`) and waits for status `complete`.
+The call returns a job ID in `resources[0].job_status.job_id`. Poll `get_search_results(job_id=..., job_status_only=True)` until the job's status is complete, then read rows from `resources[0].events`, paging with `limit` and `offset`. A plain API client gets a `403` ("saved-searches endpoints are only available for Foundry Applications"), so run this from a function in an installed app. The scalable-rtr sample does this in Go with gofalcon's `foundry_logscale.Execute` and `GetSearchResults` (`functions/job_history/searchc/client.go`) and waits for status `complete`.
 
 ## Not covered here
 
