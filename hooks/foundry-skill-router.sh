@@ -177,10 +177,13 @@ case "$HOOK_EVENT" in
     # Cursor's shell tool is Shell. Claude's is Bash.
     if [ "$TOOL_NAME" = "Bash" ] || [ "$TOOL_NAME" = "Shell" ]; then
       TOOL_INPUT=$(echo "$INPUT" | jq -r '.tool_input.command // empty')
+      SHELL_CWD=$(echo "$INPUT" | jq -r '.cwd // empty')
       # Mask quoted text and heredocs without changing offsets, then locate
       # actual Foundry commands and their --spec flags. Looking for a substring
       # in the whole shell input can rewrite a file mentioned in a commit message.
-      while IFS= read -r -d '' SPEC_ARG; do
+      while IFS= read -r -d '' SPEC_RECORD; do
+        CHANGES_DIR=${SPEC_RECORD:0:1}
+        SPEC_ARG=${SPEC_RECORD:1}
         [ -n "$SPEC_ARG" ] || continue
         # Parse quoted paths, escaped spaces, and --spec=path without invoking
         # Python (which may be missing when the adapter needs to report that).
@@ -193,10 +196,21 @@ case "$HOOK_EVENT" in
             *) SPEC_FILE=${SPEC_FILE//\\ / } ;;
           esac
         fi
+        # Find the adapt script relative to the plugin root
+        PLUGIN_ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+        ADAPT_SCRIPT="$PLUGIN_ROOT/skills/api-integrations/scripts/adapt_spec_for_foundry.py"
+        if [ -n "$SPEC_FILE" ] && [ "${SPEC_FILE#/}" = "$SPEC_FILE" ]; then
+          # A relative path resolves against the shell's directory, which the host
+          # reports as .cwd; an earlier Bash call may have left it somewhere else.
+          if [ -n "$SHELL_CWD" ] && [ -d "$SHELL_CWD" ]; then SPEC_FILE="$SHELL_CWD/$SPEC_FILE"; fi
+          # A cd or pushd in the same command changes the directory before foundry
+          # runs, so the file at that path here may not be the one being imported.
+          if [ "$CHANGES_DIR" = 1 ]; then
+            emit_advisory "PreToolUse" "This command changes directory before running foundry api-integrations create, so the OpenAPI spec wasn't adapted automatically. Adapt it first with ${PLUGIN_ROOT}/scripts/python.sh ${ADAPT_SCRIPT} <path to the spec>, or pass --spec an absolute path."
+            exit 0
+          fi
+        fi
         if [ -n "$SPEC_FILE" ] && [ -f "$SPEC_FILE" ]; then
-          # Find the adapt script relative to the plugin root
-          PLUGIN_ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-          ADAPT_SCRIPT="$PLUGIN_ROOT/skills/api-integrations/scripts/adapt_spec_for_foundry.py"
 
           # Swagger 2.0 needs converting to a new file, and an npx download can't
           # finish inside this hook's timeout. Send it back to run the adapter first.
@@ -264,17 +278,24 @@ Proceeding with the corrected spec."
           fi
         fi
       done < <(printf '%s' "$TOOL_INPUT" | jq -Rrsj "$(cat <<'JQ'
-. as $raw
+def command_text:
+  sub("^[\n;&|(){}\\x60[:space:]]*(?:(?:if|then|elif|else|do|while|until|!)[[:space:]]+)*(?:[A-Za-z_][A-Za-z0-9_]*=[^[:space:]]*[[:space:]]+)*"; "");
+# Start with a newline so the first command begins with a separator like the
+# rest. An optional leading separator lets the first match be empty, which
+# skipped a command like (cd app && ...).
+"\n" + . as $raw
+| $raw
 | gsub("(?<heredoc><<-?[[:space:]]*[\"']?(?<w>[A-Za-z_][A-Za-z0-9_]*)[\"']?[^\n]*\n(?:[^\n]*\n)*?[[:space:]]*\\k<w>(?=[[:space:]]|\\)|$))"; " " * (.heredoc | length); "s")
 | gsub("(?<quoted>\"(?:\\\\.|[^\"\\\\])*\"|'[^']*')"; " " * (.quoted | length))
 | gsub("(?<continuation>\\\\\n)"; " " * (.continuation | length))
-| [match("(?:^|[\n;&|()\\x60]+)[^\n;&|()\\x60]*"; "g")
-   | select(.string | sub("^[\n;&|()\\x60]+[[:space:]]*(?:[A-Za-z_][A-Za-z0-9_]*=[^[:space:]]*[[:space:]]+)*"; "")
-     | test("^(?:[^[:space:]]*/)?foundry[[:space:]]+api-integrations[[:space:]]+create(?:[[:space:]]|$)"))
-   | . as $command
-   | (.string | match("(^|[[:space:]])--spec(?:=|[[:space:]]+)"; "g"))
-   | ($raw[($command.offset + .offset):($command.offset + $command.length)] | gsub("\\\\\n"; " ")) + "\u0000"]
-| .[]
+| foreach (match("[\n;&|()\\x60]+[^\n;&|()\\x60]*"; "g") | . + {text: (.string | command_text)}) as $command
+    (0;
+     if $command.text | test("^(?:(?:builtin|command)[[:space:]]+)?(?:cd|pushd|popd)(?:[[:space:]]|$)") then 1 else . end;
+     tostring as $changes_dir
+     | select($command.text | test("^(?:[^[:space:]]*/)?foundry[[:space:]]+api-integrations[[:space:]]+create(?:[[:space:]]|$)"))
+     | $command.string
+     | match("(^|[[:space:]])--spec(?:=|[[:space:]]+)"; "g")
+     | $changes_dir + ($raw[($command.offset + .offset):($command.offset + $command.length)] | gsub("\\\\\n"; " ")) + "\u0000")
 JQ
 )")
     fi
