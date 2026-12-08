@@ -725,27 +725,36 @@ class TestFunctionExecutionReference:
     def _ref(self):
         return _read_skill(self.REF)
 
-    def test_header_names_are_not_canonicalized(self):
+    def test_header_case_distinguishes_cli_from_handler(self):
         content = self._ref()
-        assert "canonicalized" not in content, "the CLI sends header names exactly as typed"
-        assert "header names keep the case you send" in content
+        assert "the CLI sends header names as you type them" in content
+        assert re.search(r"Python and Go FDKs canonicalize them before the handler runs", content)
 
     def test_ignored_list_does_not_silence_the_deploy_warning(self):
         assert re.search(r"to `ignored:` doesn't help, because this comparison doesn't apply that list", self._ref())
 
-    def test_new_scope_needs_another_release_and_install(self):
-        assert re.search(r"new `auth\.scopes` entry: scopes take effect at install, so release and install again", self._ref())
-
-    def test_request_files_ship_with_the_app_unless_ignored(self):
+    def test_new_scope_uses_accept_update_not_reinstall(self):
         content = self._ref()
-        assert "a request file saved there ships with the app" in content
-        assert "- request\\.json" in content
+        assert re.search(r"new `auth\.scopes` entry.*Major release.*\*\*Accept update\*\*", content)
+        assert "Don't uninstall and reinstall" in content
+        assert "release and install again" not in content
 
-    def test_logs_are_listed_newest_first(self):
-        assert re.search(r"listed \*\*newest first\*\*, so reverse them", self._ref())
+    def test_ignoring_a_shipped_request_file_does_not_delete_it(self):
+        content = self._ref()
+        assert "- request\\.json`) before the first deploy" in content
+        assert re.search(r"Ignoring a file that already shipped doesn't remove it", content)
+        assert re.search(r"rotate them, move the file out of the app directory", content)
 
-    def test_failing_case_exec_id_leads_to_logs(self):
-        assert re.search(r"A failing case prints what didn't match and its `exec_id`.*`foundry functions logs <exec_id>`", self._ref())
+    def test_logs_are_ordered_by_timestamp_not_reversed(self):
+        content = self._ref()
+        assert re.search(r"the CLI doesn't sort them", content)
+        assert "Order them by timestamp" in content
+        assert "reverse them" not in content
+
+    def test_exec_id_is_printed_only_for_assertion_failures(self):
+        content = self._ref()
+        assert re.search(r"fails an assertion.*when it has one, the `exec_id`", content)
+        assert re.search(r"fails before an assertion.*without an `exec_id`", content)
 
 
 class TestFunctionErrorText:
