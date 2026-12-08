@@ -1186,6 +1186,50 @@ class TestFunctionIntegrationResponseShape:
 
 
 
+class TestUseCaseIntegrationReplies:
+    """An eval agent read only use-cases/python-functions.md, saw the request's resources list, and
+    assumed the reply was wrapped the same way. Every use case that calls execute_command_proxy must
+    show how to read the reply."""
+
+    @staticmethod
+    def _proxy_examples():
+        examples = []
+        for name in sorted(os.listdir(os.path.join(_ROOT, "use-cases"))):
+            if not name.endswith(".md"):
+                continue
+            path = f"use-cases/{name}"
+            for block in re.findall(r"```python\n(.*?)```", _read_skill(path), re.S):
+                if re.search(r"execute_command_proxy\((?!\.\.\.)", block):
+                    examples.append((path, block))
+        return examples
+
+    def test_use_cases_have_a_full_proxy_example(self):
+        assert any(path == "use-cases/python-functions.md" for path, _ in self._proxy_examples())
+
+    def test_every_proxy_example_reads_the_vendor_body(self):
+        missing = [path for path, block in self._proxy_examples() if 'response["body"]' not in block]
+        assert not missing, f"execute_command_proxy examples that don't show the reply: {missing}"
+
+    def test_no_proxy_example_reads_the_foundry_js_wrapper(self):
+        wrapped = [path for path, block in self._proxy_examples() if "response_body" in block]
+        assert not wrapped, f"function examples reading foundry-js's resources[0].response_body: {wrapped}"
+
+    def test_python_functions_checks_the_status_before_the_body(self):
+        block = next(b for p, b in self._proxy_examples() if p == "use-cases/python-functions.md")
+        check = re.search(r'^if response\["status_code"\] >= 400:\n +return ', block, re.M)
+        assert check, "the example must return on response[\"status_code\"] >= 400"
+        assert check.start() < block.index('response["body"]["result"]')
+
+    def test_python_functions_says_the_wrapper_is_foundry_js_only(self):
+        """The prose after the example must name the wrapper and tie it to foundry-js, not to functions."""
+        content = _read_skill("use-cases/python-functions.md")
+        after = content[content.index("execute_command_proxy("):]
+        prose = after[after.index("```\n") + 4:].split("```", 1)[0]
+        assert "`resources[0].response_body`" in prose
+        assert "foundry-js" in prose
+        assert '`response["body"]`' in prose
+
+
 class TestFoundryJsExamples:
     """foundry-js examples must match the SDK (0.22.0 dist/*.d.ts and the foundryjs-demo sample)."""
 

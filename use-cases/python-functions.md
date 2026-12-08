@@ -84,7 +84,12 @@ response = api.execute_command_proxy(
         }]
     }
 )
+if response["status_code"] >= 400:
+    return Response(code=response["status_code"], errors=[APIError(code=response["status_code"], message=str(response["body"]))])
+incident = response["body"]["result"]   # ServiceNow's own JSON, not wrapped in resources
 ```
+
+The request goes in a `resources` list, but the reply doesn't come back in one: `response["body"]` is the vendor's JSON. `resources[0].response_body` is the shape foundry-js returns in a UI page, and reading it in a function fails on every call.
 
 **Accessing collections from a function:**
 ```python
