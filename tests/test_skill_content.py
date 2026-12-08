@@ -717,6 +717,37 @@ class TestSkillLinksStayInPackage:
 # ── Lessons from a live Next-Gen SIEM app ───────────────────────────────────
 
 
+class TestFunctionExecutionReference:
+    """Behavior of `foundry functions exec`, `test`, and `logs`, checked against CLI 2.1.3 and live runs."""
+
+    REF = "skills/functions-development/references/execution-and-testing.md"
+
+    def _ref(self):
+        return _read_skill(self.REF)
+
+    def test_header_names_are_not_canonicalized(self):
+        content = self._ref()
+        assert "canonicalized" not in content, "the CLI sends header names exactly as typed"
+        assert "header names keep the case you send" in content
+
+    def test_ignored_list_does_not_silence_the_deploy_warning(self):
+        assert re.search(r"to `ignored:` doesn't help, because this comparison doesn't apply that list", self._ref())
+
+    def test_new_scope_needs_another_release_and_install(self):
+        assert re.search(r"new `auth\.scopes` entry: scopes take effect at install, so release and install again", self._ref())
+
+    def test_request_files_ship_with_the_app_unless_ignored(self):
+        content = self._ref()
+        assert "a request file saved there ships with the app" in content
+        assert "- request\\.json" in content
+
+    def test_logs_are_listed_newest_first(self):
+        assert re.search(r"listed \*\*newest first\*\*, so reverse them", self._ref())
+
+    def test_failing_case_exec_id_leads_to_logs(self):
+        assert re.search(r"A failing case prints what didn't match and its `exec_id`.*`foundry functions logs <exec_id>`", self._ref())
+
+
 class TestFunctionErrorText:
     """Handlers must pass the Falcon API's error back, not a generic message.
 
