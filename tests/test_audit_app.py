@@ -4,6 +4,7 @@ import json
 import os
 import time
 
+import pytest
 import yaml
 
 from audit_app import FUNCTION_COUNT_WARN, PYCACHE_PATTERN, Audit, main
@@ -475,6 +476,26 @@ def test_fix_provision_skips_past_block_scalar(tmp_path):
     main([str(tmp_path), "--fix"])
     doc = yaml.safe_load((tmp_path / "workflows/wf.yml").read_text())
     assert doc["description"] == "two\nlines\n" and doc["provision_on_install"] is True
+
+
+@pytest.mark.parametrize("workflow", [
+    "{name: wf, actions: {}}\n",
+    "{\n  name: wf,\n  actions: {}\n}\n",
+    "# comment\nactions: {}\ntrigger: {type: On demand}\n",
+], ids=["flow-one-line", "flow-multiline", "no-name-or-description"])
+def test_fix_provision_leaves_unsupported_layouts_untouched(tmp_path, workflow):
+    workflow_app(tmp_path, {}, files={**SCHEMAS, "workflows/wf.yml": workflow})
+    main([str(tmp_path), "--fix"])
+    assert (tmp_path / "workflows/wf.yml").read_text() == workflow
+    assert "provision-on-install-missing" in checks(tmp_path)
+
+
+def test_fix_provision_skips_name_inside_a_flow_mapping(tmp_path):
+    """A line starting with name: inside a multiline flow mapping is not a top-level key."""
+    workflow = "{\nname: wf,\nactions: {}\n}\n"
+    workflow_app(tmp_path, {}, files={**SCHEMAS, "workflows/wf.yml": workflow})
+    main([str(tmp_path), "--fix"])
+    assert (tmp_path / "workflows/wf.yml").read_text() == workflow
 
 
 def _pycache_app(tmp_path, ignored_line):
