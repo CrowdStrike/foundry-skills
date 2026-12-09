@@ -335,7 +335,7 @@ response = api.execute_command_proxy(
 Reference implementations:
 - [foundry-sample-zscaler-internet-access](https://github.com/CrowdStrike/foundry-sample-zscaler-internet-access) (6 functions using `execute_command_proxy`)
 - [foundry-sample-anomali-threatstream](https://github.com/CrowdStrike/foundry-sample-anomali-threatstream) (IOC ingestion via API integration)
-- [foundry-sample-openrouter-toolkit](https://github.com/CrowdStrike/foundry-sample-openrouter-toolkit) (`execute_command` variant)
+- [foundry-sample-openrouter-toolkit](https://github.com/CrowdStrike/foundry-sample-openrouter-toolkit) (`execute_command` variant: its reply is wrapped in `body.resources[0].response_body`, unlike the proxy's vendor JSON in `response["body"]`)
 
 ### requirements.txt Best Practices
 

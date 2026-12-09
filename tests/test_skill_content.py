@@ -1181,9 +1181,70 @@ class TestFunctionIntegrationResponseShape:
         assert 'operation_id="GET__api_now_table_tablename_sys_id"' in section
         assert 'path={"tableName": "incident", "sys_id": incident_id}' in section
 
-    def test_says_the_resources_wrapper_is_foundry_js_only(self):
-        assert re.search(r"`resources\[0\]\.response_body` wrapper is foundry-js only", self._calling_section())
+    def test_ties_the_wrapper_to_the_non_proxy_method(self):
+        """FalconPy's execute_command returns the wrapper too, so it isn't foundry-js only."""
+        section = self._calling_section()
+        assert "foundry-js only" not in section
+        assert re.search(r"`execute_command` returns the foundry-js `resources\[0\]\.response_body` wrapper", section)
 
+    def test_calling_patterns_gives_both_falconpy_shapes(self):
+        content = _read_skill("skills/api-integrations/references/calling-patterns.md")
+        python = content[content.index("## Python Functions"):]
+        intro = python.split("```", 1)[0]
+        assert 'response["body"]["resources"][0]["response_body"]' in intro
+        row = next(line for line in content.splitlines() if line.startswith("| **Response structure**"))
+        assert "`execute_command_proxy`" in row and "`execute_command`" in row
+
+    def test_execute_command_sample_names_its_wrapped_reply(self):
+        line = next(line for line in _read_skill("skills/functions-development/SKILL.md").splitlines()
+                    if "foundry-sample-openrouter-toolkit" in line)
+        assert "`execute_command` variant" in line and "`body.resources[0].response_body`" in line
+
+
+
+class TestUseCaseIntegrationReplies:
+    """An eval agent read only use-cases/python-functions.md, saw the request's resources list, and
+    assumed the reply was wrapped the same way. Every use case that calls execute_command_proxy must
+    show how to read the reply."""
+
+    @staticmethod
+    def _proxy_examples():
+        examples = []
+        for name in sorted(os.listdir(os.path.join(_ROOT, "use-cases"))):
+            if not name.endswith(".md"):
+                continue
+            path = f"use-cases/{name}"
+            for block in re.findall(r"```python\n(.*?)```", _read_skill(path), re.S):
+                if re.search(r"execute_command_proxy\((?!\.\.\.)", block):
+                    examples.append((path, block))
+        return examples
+
+    def test_use_cases_have_a_full_proxy_example(self):
+        assert any(path == "use-cases/python-functions.md" for path, _ in self._proxy_examples())
+
+    def test_every_proxy_example_reads_the_vendor_body(self):
+        missing = [path for path, block in self._proxy_examples() if 'response["body"]' not in block]
+        assert not missing, f"execute_command_proxy examples that don't show the reply: {missing}"
+
+    def test_no_proxy_example_reads_the_foundry_js_wrapper(self):
+        wrapped = [path for path, block in self._proxy_examples() if "response_body" in block]
+        assert not wrapped, f"function examples reading foundry-js's resources[0].response_body: {wrapped}"
+
+    def test_python_functions_checks_the_status_before_the_body(self):
+        block = next(b for p, b in self._proxy_examples() if p == "use-cases/python-functions.md")
+        check = re.search(r'^if response\["status_code"\] >= 400:\n +return ', block, re.M)
+        assert check, "the example must return on response[\"status_code\"] >= 400"
+        assert check.start() < block.index('response["body"]["result"]')
+
+    def test_python_functions_ties_the_wrapper_to_execute_command(self):
+        """The prose after the example must name the wrapper and say which calls return it."""
+        content = _read_skill("use-cases/python-functions.md")
+        after = content[content.index("execute_command_proxy("):]
+        prose = after[after.index("```\n") + 4:].split("```", 1)[0]
+        assert "`resources[0].response_body`" in prose
+        assert "foundry-js" in prose
+        assert "`execute_command`" in prose
+        assert '`response["body"]`' in prose
 
 
 class TestFoundryJsExamples:

@@ -35,7 +35,7 @@ const body = resource?.response_body;
 
 ## Python Functions (FalconPy APIIntegrations)
 
-FalconPy's `APIIntegrations` class has three methods: `get_plugin_configs`, `execute_command`, and `execute_command_proxy`. Use `execute_command_proxy`. It returns the vendor's own JSON in `response["body"]`, not a `resources` array. This pattern is from [foundry-sample-anomali-threatstream](https://github.com/CrowdStrike/foundry-sample-anomali-threatstream) (`functions/anomali-ioc-ingest/main.py`):
+FalconPy's `APIIntegrations` class has three methods: `get_plugin_configs`, `execute_command`, and `execute_command_proxy`. Use `execute_command_proxy`. It returns the vendor's own JSON in `response["body"]`, not a `resources` array. `execute_command` sends the same request to a different endpoint and returns the foundry-js wrapper instead (`response["body"]["resources"][0]["response_body"]`, which some vendors return as a JSON string); [foundry-sample-servicenow-itsm](https://github.com/CrowdStrike/foundry-sample-servicenow-itsm) uses it. Pick one method per function and read the shape that method returns. This pattern is from [foundry-sample-anomali-threatstream](https://github.com/CrowdStrike/foundry-sample-anomali-threatstream) (`functions/anomali-ioc-ingest/main.py`):
 
 ```python
 # functions/anomali-lookup/main.py
@@ -188,5 +188,5 @@ Before writing code that reads fields from an API response, verify the field's l
 | **definition_id** | The integration `name` in `manifest.yml`, as the samples pass it |
 | **operation_id** | Must match the `operationId` in the OpenAPI spec |
 | **Authentication** | Automatic when called from within FDK handlers |
-| **Response structure** | Functions: the vendor body directly in `response["body"]` (Go: `response.Payload`). foundry-js `apiIntegration().execute()`: a `resources` array with `status_code` and `response_body` |
+| **Response structure** | `execute_command_proxy` / `ExecuteCommandProxy`: the vendor body directly in `response["body"]` (Go: `response.Payload`). `execute_command` / `ExecuteCommand` and foundry-js `apiIntegration().execute()`: a `resources` array with `status_code` and `response_body` |
 | **Request validation** | Validated against the spec's parameter schemas before proxying — scalars typed per the spec, not string arrays |
