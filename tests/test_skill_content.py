@@ -790,6 +790,46 @@ class TestSkillLinksStayInPackage:
 # ── Lessons from a live Next-Gen SIEM app ───────────────────────────────────
 
 
+class TestFunctionExecutionReference:
+    """Behavior of `foundry functions exec`, `test`, and `logs`, checked against CLI 2.1.3 and live runs."""
+
+    REF = "skills/functions-development/references/execution-and-testing.md"
+
+    def _ref(self):
+        return _read_skill(self.REF)
+
+    def test_header_case_distinguishes_cli_from_handler(self):
+        content = self._ref()
+        assert "the CLI sends header names as you type them" in content
+        assert re.search(r"Python and Go FDKs canonicalize them before the handler runs", content)
+
+    def test_ignored_list_does_not_silence_the_deploy_warning(self):
+        assert re.search(r"to `ignored:` doesn't help, because this comparison doesn't apply that list", self._ref())
+
+    def test_new_scope_uses_accept_update_not_reinstall(self):
+        content = self._ref()
+        assert re.search(r"new `auth\.scopes` entry.*Major release.*\*\*Accept update\*\*", content)
+        assert "Don't uninstall and reinstall" in content
+        assert "release and install again" not in content
+
+    def test_ignoring_a_shipped_request_file_does_not_delete_it(self):
+        content = self._ref()
+        assert "- request\\.json`) before the first deploy" in content
+        assert re.search(r"Ignoring a file that already shipped doesn't remove it", content)
+        assert re.search(r"rotate them, move the file out of the app directory", content)
+
+    def test_logs_are_ordered_by_timestamp_not_reversed(self):
+        content = self._ref()
+        assert re.search(r"the CLI doesn't sort them", content)
+        assert "Order them by timestamp" in content
+        assert "reverse them" not in content
+
+    def test_exec_id_is_printed_only_for_assertion_failures(self):
+        content = self._ref()
+        assert re.search(r"fails an assertion.*when it has one, the `exec_id`", content)
+        assert re.search(r"fails before an assertion.*without an `exec_id`", content)
+
+
 class TestFunctionErrorText:
     """Handlers must pass the Falcon API's error back, not a generic message.
 
