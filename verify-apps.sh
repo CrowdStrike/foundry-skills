@@ -111,6 +111,12 @@ for run_dir in "${RUN_DIRS[@]}"; do
   DEPLOYMENT_ID=$(echo "$DEPLOY_OUT" | grep -E '^[|│]' | grep -oE '[0-9a-f]{32}' | head -1 || echo "")
   DEPLOY_STATE=$(echo "$DEPLOY_OUT" | grep -oE 'Successful|Failed|In Progress' | head -1 || echo "Unknown")
 
+  # A deleted app still answers list-deployments, but with a blank name and no rows.
+  APP_MISSING=false
+  if echo "$DEPLOY_OUT" | grep -qE 'Deployments for App:[[:space:]]+\(' && [ -z "$DEPLOYMENT_ID" ]; then
+    APP_MISSING=true
+    printf "  ${RED}App not found in this CID. It was deleted or never created; rerun the A/B phase before verifying.${RESET}\n"
+  fi
   printf "  App ID:        %s\n" "${APP_ID:-NOT FOUND}"
   printf "  Deployment ID: %s\n" "${DEPLOYMENT_ID:-NOT FOUND}"
   printf "  Deploy state:  %s\n" "$DEPLOY_STATE"
@@ -153,6 +159,8 @@ for run_dir in "${RUN_DIRS[@]}"; do
   RELEASED=false
   if [ "$SKIP_RELEASE" = "1" ]; then
     printf "  Release:       ${YELLOW}skipped (SKIP_RELEASE=1)${RESET}\n"
+  elif [ "$APP_MISSING" = true ]; then
+    printf "  Release:       ${RED}skipped (app not found in CID)${RESET}\n"
   elif [ -z "$DEPLOYMENT_ID" ]; then
     printf "  Release:       ${RED}skipped (no deployment)${RESET}\n"
   else
@@ -233,6 +241,7 @@ for run_dir in "${RUN_DIRS[@]}"; do
     --arg extension_sockets "${EXTENSION_SOCKETS:-}" \
     --arg extension_name "${EXTENSION_NAME:-}" \
     --argjson has_workflows "$HAS_WORKFLOWS" \
+    --argjson app_missing "$APP_MISSING" \
     '{
       run: $run,
       name: $name,
@@ -245,7 +254,8 @@ for run_dir in "${RUN_DIRS[@]}"; do
       ui_type: $ui_type,
       extension_sockets: $extension_sockets,
       extension_name: $extension_name,
-      has_workflows: $has_workflows
+      has_workflows: $has_workflows,
+      app_missing: $app_missing
     }')
 
   APPS_JSON=$(echo "$APPS_JSON" | jq --argjson entry "$APP_ENTRY" '. + [$entry]')
@@ -296,6 +306,14 @@ while IFS='|' read -r run name released dtype predicted; do
 done
 
 printf "\n"
+
+# Deleted apps would show up as "never deployed" and fail every browser check, so stop here.
+MISSING_APPS=$(echo "$APPS_JSON" | jq -r '[.[] | select(.app_missing) | .name] | join(", ")')
+if [ -n "$MISSING_APPS" ]; then
+  printf "${RED}ERROR: These apps aren't in the CID anymore: %s${RESET}\n" "$MISSING_APPS" >&2
+  printf "  Rerun the A/B test phase that built them, and don't delete the apps before verify-apps.sh runs.\n\n" >&2
+  exit 1
+fi
 
 # ── Skill enhancement advice function (Phase 1 findings) ───────
 print_phase1_advice() {
