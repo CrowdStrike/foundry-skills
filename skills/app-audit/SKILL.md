@@ -42,11 +42,12 @@ It exits `1` when an error-level finding remains. Each finding names the skill a
 | `server-variable-default` | warn | A server variable has a `default` but no `enum`, which renders as a one-value dropdown. |
 | `ui-not-built` | error | A page or extension has no `dist/`; deploy never builds the UI. |
 | `ui-stale-build` | warn | `src/` is newer than `dist/`, so deploy would ship the previous build. |
+| `blueprint-leftover` | warn, fixable | A UI page or extension folder holds the blueprint repo's own `LICENSE`, `README.md`, or `.github/`, which scaffolding copies in. They describe the blueprint, not the app. |
 | `invalid-file` | error | `manifest.yml`, a workflow, or an API spec it points to doesn't parse, so the checks that read it were skipped. |
 
 ## Fixing Findings
 
-`--fix` applies only the fixes marked fixable: it adds the `__pycache__` pattern to `ignored:` and `provision_on_install: true` to workflows that lack it. Both are single-line insertions that leave the rest of the file as written. A workflow in flow style (`{name: ...}`) or without a top-level `name:` or `description:` line is left alone and stays in the report; add the key by hand. Tell the user what `--fix` will change before running it, and show the diff afterward.
+`--fix` applies only the fixes marked fixable: it adds the `__pycache__` pattern to `ignored:` and `provision_on_install: true` to workflows that lack it. It also deletes blueprint leftovers, but only a file whose content matches the blueprint's copy. A README, LICENSE, or `.github/` the user changed stays in the report for them to decide. The two insertions are single lines that leave the rest of the file as written. A workflow in flow style (`{name: ...}`) or without a top-level `name:` or `description:` line is left alone and stays in the report; add the key by hand. Tell the user what `--fix` will change before running it, and show the diff afterward.
 
 Everything else needs judgment, so handle it with the user:
 

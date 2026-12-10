@@ -527,3 +527,67 @@ def test_falcon_client_fallback_is_not_a_secret_finding(tmp_path):
     write_app(tmp_path, {"name": "go", "functions": [function("caller", [handler("call_api")], language="go")]},
               {"functions/caller/main.go": 'package main\nvar s = os.Getenv("FALCON_CLIENT_SECRET")\n'})
     assert checks(tmp_path) == []
+
+
+# ── blueprint leftovers ──────────────────────────────────────
+
+BLUEPRINT_FILES = {
+    "README.md": "# foundry-js-blueprint-react\n\nReact blueprint for Foundry UI application development.\n",
+    "LICENSE": "MIT License\n\nCopyright (c) 2023-Present CrowdStrike\n",
+    ".github/dependabot.yml": "version: 2\n",
+    ".github/workflows/main.yml": "name: Blueprint CI\non: [ push, pull_request ]\n",
+}
+
+
+def scaffolded(root, folder="ui/pages/home", overrides=None):
+    """An app whose page folder holds what `foundry ui pages create` copies in today."""
+    files = {f"{folder}/{rel}": text for rel, text in {**BLUEPRINT_FILES, **(overrides or {})}.items()}
+    return write_app(root, {"name": "ui"}, files)
+
+
+def leftovers(app_dir):
+    return sorted((f.file, f.fixable) for f in Audit(app_dir).run() if f.check == "blueprint-leftover")
+
+
+def test_blueprint_leftovers_flagged_in_a_page(tmp_path):
+    assert leftovers(scaffolded(tmp_path)) == [
+        ("ui/pages/home/.github", True), ("ui/pages/home/LICENSE", True), ("ui/pages/home/README.md", True)]
+
+
+def test_blueprint_leftovers_flagged_in_an_extension(tmp_path):
+    found = leftovers(scaffolded(tmp_path, folder="ui/extensions/okta"))
+    assert [f for f, _ in found] == [
+        "ui/extensions/okta/.github", "ui/extensions/okta/LICENSE", "ui/extensions/okta/README.md"]
+
+
+def test_fix_deletes_blueprint_leftovers_and_keeps_the_rest(tmp_path):
+    scaffolded(tmp_path, overrides={"src/App.jsx": "export default 1;\n"})
+    assert main([str(tmp_path), "--fix"]) == 0
+    page = tmp_path / "ui/pages/home"
+    assert sorted(p.name for p in page.iterdir()) == ["src"]
+    assert (page / "src/App.jsx").read_text() == "export default 1;\n"
+
+
+@pytest.mark.parametrize("rel, text", [
+    ("README.md", "# Okta users\n\nShows the users from Okta.\n"),
+    ("LICENSE", "Apache License\nVersion 2.0\n"),
+    (".github/workflows/main.yml", "name: My app CI\n"),
+], ids=["own-readme", "other-license", "own-workflow"])
+def test_fix_keeps_a_file_that_does_not_match_the_blueprint(tmp_path, rel, text):
+    scaffolded(tmp_path, overrides={rel: text})
+    main([str(tmp_path), "--fix"])
+    kept = tmp_path / "ui/pages/home" / rel
+    assert kept.read_text() == text
+    finding = next(f for f in Audit(tmp_path).run() if f.check == "blueprint-leftover")
+    assert not finding.fixable and "check it first" in finding.message
+
+
+def test_fix_keeps_a_github_folder_with_extra_files(tmp_path):
+    scaffolded(tmp_path, overrides={".github/CODEOWNERS": "* @team\n"})
+    main([str(tmp_path), "--fix"])
+    assert (tmp_path / "ui/pages/home/.github/CODEOWNERS").is_file()
+
+
+def test_readme_at_the_app_root_is_not_a_leftover(tmp_path):
+    write_app(tmp_path, {"name": "ui"}, {"README.md": "# foundry-js-blueprint-react\n", "ui/pages/home/src/a.js": ""})
+    assert leftovers(tmp_path) == []
