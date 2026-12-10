@@ -284,3 +284,7 @@ jobs:
       - name: Run unit tests
         run: |
           python -m pytest tests/ -v
+      - name: Run verify-apps browser phase tests
+        run: |
+          node --check scripts/verify-phases.js
+          node --test tests/js/test_verify_phases.js
