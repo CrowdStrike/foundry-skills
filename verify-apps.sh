@@ -175,6 +175,7 @@ for run_dir in "${RUN_DIRS[@]}"; do
   HAS_PAGES=false
   HAS_EXTENSIONS=false
   EXTENSION_SOCKETS=""
+  EXTENSION_NAME=""
   HAS_WORKFLOWS=false
 
   # Check for non-empty pages (pages: {} is empty, pages:\n  something: is non-empty)
@@ -195,6 +196,7 @@ for run_dir in "${RUN_DIRS[@]}"; do
       if [ -n "$EXT_NAMES" ]; then
         HAS_EXTENSIONS=true
         EXTENSION_SOCKETS=$(grep -A1 'sockets:' "$MANIFEST" | grep -E '^\s+- ' | sed 's/.*- //' | head -1)
+        EXTENSION_NAME=$(echo "$EXT_BLOCK" | grep -E '^[[:space:]]+name:' | head -1 | sed 's/^[[:space:]]*name:[[:space:]]*//')
       fi
     fi
   fi
@@ -229,6 +231,7 @@ for run_dir in "${RUN_DIRS[@]}"; do
     --argjson predicted_install_success "$PREDICTED_INSTALL_SUCCESS" \
     --arg ui_type "$UI_TYPE" \
     --arg extension_sockets "${EXTENSION_SOCKETS:-}" \
+    --arg extension_name "${EXTENSION_NAME:-}" \
     --argjson has_workflows "$HAS_WORKFLOWS" \
     '{
       run: $run,
@@ -241,6 +244,7 @@ for run_dir in "${RUN_DIRS[@]}"; do
       predicted_install_success: $predicted_install_success,
       ui_type: $ui_type,
       extension_sockets: $extension_sockets,
+      extension_name: $extension_name,
       has_workflows: $has_workflows
     }')
 
@@ -479,164 +483,47 @@ fi
 printf "\n"
 
 # ── Build Phase 2 prompt ────────────────────────────────────────
-# Read the report and construct instructions for each app
-APP_INSTRUCTIONS=""
-APP_COUNT=$(echo "$APPS_JSON" | jq 'length')
-
-for ((idx=0; idx<APP_COUNT; idx++)); do
-  APP=$(echo "$APPS_JSON" | jq ".[$idx]")
-  APP_NAME=$(echo "$APP" | jq -r '.name')
-  APP_RUN=$(echo "$APP" | jq -r '.run')
-  DTYPE=$(echo "$APP" | jq -r '.domain_field_type')
-  PREDICTED=$(echo "$APP" | jq -r '.predicted_install_success')
-  UI_TYPE=$(echo "$APP" | jq -r '.ui_type')
-  EXT_SOCKETS=$(echo "$APP" | jq -r '.extension_sockets')
-  HAS_WF=$(echo "$APP" | jq -r '.has_workflows')
-
-  DOMAIN_INSTRUCTIONS=""
-  if [ "$DTYPE" = "textbox" ] || [ "$DTYPE" = "none" ]; then
-    DOMAIN_INSTRUCTIONS="The domain field is a textbox — type '${OKTA_DOMAIN}' into it."
-  else
-    DOMAIN_INSTRUCTIONS="The domain field is a combobox/dropdown (default without enum). It may show a placeholder value you cannot edit. Try selecting the existing option or typing the domain. If you cannot enter a custom value, note 'INSTALL: FAILED (combobox field)' and proceed to uninstall."
-  fi
-
-  # Build UI verification instructions based on manifest content
-  UI_INSTRUCTIONS=""
-  if [ "$UI_TYPE" = "extension" ]; then
-    # Map socket ID to navigation path and interaction steps
-    SOCKET_NAV=""
-    SOCKET_INTERACT=""
-    case "$EXT_SOCKETS" in
-      activity.detections.details)
-        SOCKET_NAV="Endpoint security → Endpoint detections"
-        SOCKET_INTERACT="Wait for the detections table to load. Click on the first detection button in the table row to open the details panel. Wait 3-5 seconds for socket extensions to load."
-        ;;
-      hosts.host.panel)
-        SOCKET_NAV="Endpoint security → Host management"
-        SOCKET_INTERACT="Click on the first host row (second column to avoid checkbox) to open the 'Host information' side panel. Scroll to the bottom of the panel (press End key twice) to reveal extension panels."
-        ;;
-      xdr.cases.panel|ngsiem.workbench.details)
-        SOCKET_NAV="Next-Gen SIEM → Cases"
-        SOCKET_INTERACT="Click on the first case, then click 'See full case' to open the Workbench. Click 'Search on graph', type 'e', and click the first result to select a node and reveal extension panels."
-        ;;
-      automated-leads.leads.details)
-        SOCKET_NAV="Next-Gen SIEM → Automated leads"
-        SOCKET_INTERACT="Click on the first lead to open the details panel."
-        ;;
-      workflows.executions.execution.details)
-        SOCKET_NAV="Falcon Fusion SOAR → Workflows"
-        SOCKET_INTERACT="Find a recent workflow execution and click on it to open details."
-        ;;
-      *)
-        SOCKET_NAV="the console area where socket '${EXT_SOCKETS}' appears"
-        SOCKET_INTERACT="Open a detail view to reveal the extension panel."
-        ;;
-    esac
-
-    UI_INSTRUCTIONS="2. **Verify UI (Extension on ${EXT_SOCKETS})**
-   - Open the hamburger menu
-   - Navigate: ${SOCKET_NAV}
-   - Wait for the page to load
-   - ${SOCKET_INTERACT}
-   - Look for the extension panel button labeled '${APP_NAME}' or similar (a collapsible accordion section in the details sidebar)
-   - Scroll down if needed — extensions are often at the bottom of the panel (press End key multiple times)
-   - **Expand the extension**: Check if the button has aria-expanded='false' or is collapsed. Click it to expand.
-   - **Wait for iframe content**: After expanding, wait for an iframe (typically iframe[name='portal']) to appear and load inside the extension panel. This is where the extension UI renders.
-   - **Verify content**: Check inside the iframe for meaningful content — a table, list, error message, or loading indicator. Take a screenshot showing the expanded extension with its iframe content.
-   - If the extension expands and shows content (even an error or loading state), note 'UI: PASS'
-   - If the extension button exists but iframe never loads or is blank after 15 seconds, note 'UI: FAIL (iframe empty)'
-   - If no extension panel appears after scrolling and waiting, note 'UI: FAIL (extension not visible in socket)'"
-  elif [ "$UI_TYPE" = "page" ]; then
-    UI_INSTRUCTIONS="2. **Verify UI (App Page)**
-   - After install, look for the app in Custom Apps (hamburger menu → Falcon Foundry → Custom Apps) or check for a 'Launch' / 'Open' button on the app details page
-   - Look for a table or list showing Okta user data (names, emails, statuses)
-   - Take a screenshot of the UI showing data (or error state)
-   - If you see user data or the page renders correctly, note 'UI: PASS'. If error or empty, note 'UI: FAIL' with the error."
-  else
-    UI_INSTRUCTIONS="2. **Verify UI**
-   - This app has no UI pages or extensions. Note 'UI: SKIP (no UI in manifest)'"
-  fi
-
-  # Build workflow instructions based on manifest
-  WF_INSTRUCTIONS=""
-  if [ "$HAS_WF" = "true" ]; then
-    WF_INSTRUCTIONS="3. **Workflow Verify**
-   - Navigate to: Falcon Fusion SOAR (via hamburger menu → Falcon Fusion SOAR → Workflows)
-   - Look for a workflow template associated with '${APP_NAME}' (may be called 'list-users', 'okta-users', 'list-okta-users', or similar)
-   - If the workflow is a template (not yet provisioned), click 'Import' or 'Provision' to create an instance
-   - If the workflow has an on-demand trigger, execute it and check the execution log
-   - The listUsers API action should succeed. Email send may fail (example.com) — that is expected.
-   - If there is no way to execute (no on-demand trigger, or workflow not found), note what you see
-   - Take a screenshot of workflow results
-   - Note 'WORKFLOW: PASS' if the API action succeeded, 'WORKFLOW: FAIL' if it failed, or 'WORKFLOW: SKIP (not found/not executable)'"
-  else
-    WF_INSTRUCTIONS="3. **Workflow Verify**
-   - This app has no workflows in the manifest. Note 'WORKFLOW: SKIP (no workflows in manifest)'"
-  fi
-
-  APP_INSTRUCTIONS="${APP_INSTRUCTIONS}
-### App ${APP_RUN}: ${APP_NAME}
-
-1. **Install**
-   - Navigate to: Falcon Foundry (via hamburger menu) → App catalog
-   - Search for '${APP_NAME}' or scroll to find it
-   - Click on the app card, then click 'Install' or 'Install now'
-   - Fill in the configuration fields:
-     - Name: '${OKTA_INSTANCE}'
-     - ${DOMAIN_INSTRUCTIONS}
-     - API Key: type the Okta API key (it is a password/secret field)
-   - If there is a 'Next setting' button, click it and fill any additional fields the same way
-   - Click 'Install app' to complete installation
-   - Wait for the 'Installed' badge or success indication
-   - Take a screenshot after installation completes
-
-${UI_INSTRUCTIONS}
-
-${WF_INSTRUCTIONS}
-
-4. **Uninstall**
-   - Navigate back to: Falcon Foundry → App catalog
-   - Find '${APP_NAME}', click on it
-   - Click the three-dot menu (or kebab menu) and select 'Uninstall'
-   - Confirm the uninstall dialog
-   - Wait for the 'Install now' link to appear (confirms uninstall complete)
-   - Note 'UNINSTALL: PASS' or 'UNINSTALL: FAIL'
-"
-done
-
+# The browser steps live in scripts/verify-phases.js, a tested script that waits on the console's own
+# responses instead of fixed sleeps. The agent signs in, loads it once, and makes one call per app.
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 VERIFY_SCHEMA=$(cat "$SCRIPT_DIR/verify-result-schema.json")
+# The Playwright MCP server loads files from the session's working directory, so run the agent from the
+# repo root and copy the script into its (gitignored) .playwright-mcp folder.
+mkdir -p "$SCRIPT_DIR/.playwright-mcp"
+cp "$SCRIPT_DIR/scripts/verify-phases.js" "$SCRIPT_DIR/.playwright-mcp/verify-phases.js"
+PHASES_FILE="$SCRIPT_DIR/.playwright-mcp/verify-phases.js"
 
-BROWSER_PROMPT="You are verifying Foundry apps in the CrowdStrike Falcon console.
+APP_CALLS=""
+for ((idx=0; idx<APP_COUNT; idx++)); do
+  CALL_ARGS=$(echo "$APPS_JSON" | jq -c --arg name "$OKTA_INSTANCE" --arg domain "$OKTA_DOMAIN" --arg apiKey "$OKTA_API_KEY" ".[$idx] | {
+    phase: \"app\", app: .name, run: .run, appId: .app_id,
+    extension: (if .ui_type == \"extension\" then .extension_name else \"\" end),
+    socket: .extension_sockets, hasWorkflow: .has_workflows,
+    config: { name: \$name, domain: \$domain, apiKey: \$apiKey }
+  }")
+  APP_CALLS="${APP_CALLS}
+${idx}. async (page) => page.__verify.run(${CALL_ARGS})"
+done
 
-## Login
-- First, navigate to ${FALCON_URL}
-- If you see a login page or SSO redirect, DO NOT give up. The user will log in manually in the browser window.
-- Poll every 15 seconds (up to 3 minutes) by taking a browser_snapshot and checking for dashboard elements like a 'Menu' button, 'Dashboard', or any Falcon console navigation.
-- Only proceed once you confirm the user is logged in and on the Falcon console.
+BROWSER_PROMPT="You are verifying Falcon Foundry apps in the CrowdStrike Falcon console with a tested script. Don't improvise clicks.
 
-## Important Browser Interaction Guidelines
-- Use browser_snapshot (not screenshots) for element discovery and interaction
-- Use menu-based navigation (hamburger menu), NOT direct URLs — the Falcon console redirects unreliably
-- Wait for page loads between navigation steps (use browser_wait_for or brief delays)
-- For the App Catalog: Menu → Falcon Foundry → App catalog
-- For Fusion SOAR: Menu → Falcon Fusion SOAR → Workflows
-- Take screenshots at key verification points for evidence
+## 1. Sign in
+- Navigate to ${FALCON_URL}.
+- If you see a login page or SSO redirect, the user will sign in manually in the browser window. Check every 15 seconds (up to 3 minutes) for the console's 'Menu' button, and continue once it's there.
 
-## Credentials
-- Okta Instance Name: ${OKTA_INSTANCE}
-- Okta Domain: ${OKTA_DOMAIN}
-- Okta API Key: ${OKTA_API_KEY}
+## 2. Load the script once
+Call browser_run_code_unsafe with filename: ${PHASES_FILE}
+It returns 'installed page.__verify.run; ...'. Load it once; it stays on the page.
 
-## Apps to verify (${APP_COUNT} total)
-${APP_INSTRUCTIONS}
+## 3. Verify each app with one call
+Run each of these with browser_run_code_unsafe (as code), one at a time, in order. Each call installs the app, checks its UI extension and workflow, and uninstalls it, and returns the result:
+${APP_CALLS}
 
-## Output Format
-After verifying all apps, respond with valid JSON matching this schema:
-${VERIFY_SCHEMA}
+Don't retry a failed step by hand, and don't change a result. If a call errors before returning (the browser closed, the page crashed), load the script again and rerun only that app's call, once.
 
-Example for 2 apps:
-{\"apps\":[{\"app_name\":\"okta-user-manager\",\"run\":1,\"install\":\"PASS\",\"ui\":\"PASS\",\"workflow\":\"PASS\",\"uninstall\":\"PASS\",\"notes\":\"All checks passed\"},{\"app_name\":\"okta-user-mgr\",\"run\":2,\"install\":\"PASS\",\"ui\":\"FAIL\",\"workflow\":\"SKIP\",\"uninstall\":\"PASS\",\"notes\":\"UI extension not found on detection details\"}],\"summary\":\"1/2 apps passed all checks\"}"
+## 4. Report
+Respond with valid JSON matching this schema, copying app_name, run, install, ui, workflow, uninstall, and notes from each call's result:
+${VERIFY_SCHEMA}"
 
 LOG_FILE="$BASE_DIR/verify-browser.log"
 printf "  Launching browser verification...\n"
