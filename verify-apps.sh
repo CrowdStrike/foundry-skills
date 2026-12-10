@@ -290,8 +290,9 @@ printf "  %-5s %-25s %-10s %-12s %-10s\n" "---" "--------" "--------" "---------
 echo "$APPS_JSON" | jq -r '.[] | "\(.run)|\(.name)|\(.released)|\(.domain_field_type)|\(.predicted_install_success)"' | \
 while IFS='|' read -r run name released dtype predicted; do
   rel_icon="$( [ "$released" = "true" ] && echo "✅" || echo "❌" )"
-  pred_icon="$( [ "$predicted" = "true" ] && echo "✅" || echo "⚠️ " )"
-  printf "  %-5s %-25s %-10s %-12s %-10s\n" "$run" "$name" "$rel_icon" "$dtype" "$pred_icon"
+  pred_icon="$( [ "$predicted" = "true" ] && echo "✅" || echo "⚠️" )"
+  # printf pads by bytes, and each icon is several bytes but two columns wide, so pad icons by hand.
+  printf "  %-5s %-25s %s         %-12s %s\n" "$run" "$name" "$rel_icon" "$dtype" "$pred_icon"
 done
 
 printf "\n"
