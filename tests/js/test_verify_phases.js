@@ -68,8 +68,10 @@ test('an HTTP error with no error list still fails and reports the status', asyn
 });
 
 for (const [status, done] of [
-  ['Completed', true], ['Succeeded', true], ['Failed', true], ['Cancelled', true],
-  ['In progress', false], ['Inprogress', false], ['Pending', false], ['Running', false], ['', false], [undefined, false],
+  ['Completed', true], ['Succeeded', true], ['Failed', true], ['Cancelled', true], ['Canceled', true],
+  ['NonRecoverable', true], ['ActionRequired', true], ['Action required', true], ['Something new', true],
+  ['In progress', false], ['Inprogress', false], ['Pending', false], ['Queued', false], ['Throttled', false],
+  ['Retrying', false], ['', false], [undefined, false],
 ]) {
   test(`execution status ${JSON.stringify(status)} is ${done ? 'finished' : 'not finished'}`, async () => {
     const { helpers } = await load();
@@ -117,6 +119,39 @@ test('a failed execution fails', async () => {
   const v = helpers.workflowVerdict({ status: 'Failed' }, [activity('listUsers', 'Failed', APP_ID)], APP_ID);
   assert.equal(v.workflow, 'FAIL');
   assert.match(v.note, /execution Failed/);
+});
+
+// Live: a run ends Completed when a failed action continues on error.
+test('a completed execution with a failed action from another app still fails', async () => {
+  const { helpers } = await load();
+  const v = helpers.workflowVerdict(
+    { status: 'Completed' },
+    [activity('listUsers', 'Completed', APP_ID), activity('Revoke sessions', 'Failed', 'other-app')],
+    APP_ID,
+  );
+  assert.equal(v.workflow, 'FAIL');
+  assert.match(v.note, /Revoke sessions did not complete/);
+});
+
+test('an execution waiting for a person fails and says so', async () => {
+  const { helpers } = await load();
+  const v = helpers.workflowVerdict({ status: 'ActionRequired' }, [activity('listUsers', 'Completed', APP_ID)], APP_ID);
+  assert.equal(v.workflow, 'FAIL');
+  assert.match(v.note, /waiting for a person/);
+});
+
+test('an unknown execution status fails and reports the raw value', async () => {
+  const { helpers } = await load();
+  const v = helpers.workflowVerdict({ status: 'Something new' }, [activity('listUsers', 'Completed', APP_ID)], APP_ID);
+  assert.equal(v.workflow, 'FAIL');
+  assert.match(v.note, /unknown execution status "Something new"/);
+});
+
+test('a skipped action from this app fails', async () => {
+  const { helpers } = await load();
+  const v = helpers.workflowVerdict({ status: 'Succeeded' }, [activity('listUsers', 'Skipped', APP_ID)], APP_ID);
+  assert.equal(v.workflow, 'FAIL');
+  assert.match(v.note, /listUsers did not complete/);
 });
 
 test('an execution still in progress at the time limit fails', async () => {

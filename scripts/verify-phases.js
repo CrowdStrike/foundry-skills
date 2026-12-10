@@ -8,8 +8,21 @@
 // Each step waits on the console's own API responses or on an element, never on a fixed sleep, and the result
 // says what each response returned. Results use the field names in verify-result-schema.json.
 async (page) => {
-  // A finished execution or action that worked. The executions API returned "Succeeded" on a live run.
-  const ok = (status) => /^(completed|succeeded)$/i.test(String(status || '').trim());
+  // Execution and action statuses, by what they mean for the check. The API and the console use different
+  // words ("Succeeded" vs "Completed"), so both are listed. Case and spaces are ignored.
+  const STATES = {
+    pass: ['completed', 'succeeded'],
+    running: ['inprogress', 'pending', 'queued', 'executing', 'retrying', 'throttled'],
+    fail: ['failed', 'canceled', 'cancelled', 'nonrecoverable'],
+    blocked: ['actionrequired'],
+    skipped: ['skipped'],
+  };
+  const state = (status) => {
+    const k = String(status || '').toLowerCase().replace(/\s+/g, '');
+    if (!k) return 'running'; // not listed yet
+    return Object.keys(STATES).find((s) => STATES[s].includes(k)) || 'unknown';
+  };
+
   // Verdicts from captured responses. Kept apart from the page code so tests can call them directly.
   const helpers = {
     // The extension's own call to its API integration: 200 with no errors means it got data.
@@ -21,21 +34,28 @@ async (page) => {
       const why = errors.map((e) => e.message).filter(Boolean).join('; ') || `HTTP ${last.status}`;
       return { ui: 'FAIL', note: `the extension's API call failed: ${why}` };
     },
-    // An execution's status: the log page shows "Completed", "Failed" or "In progress", and the executions API
-    // returned "Succeeded" for a finished run.
+    state,
+    // Whether to stop polling. An unknown status stops it too, so the verdict reports the raw value
+    // instead of waiting out the time limit.
     finished(status) {
-      return Boolean(status) && !/^(in ?progress|pending|running)$/i.test(String(status).trim());
+      return state(status) !== 'running';
     },
-    // The workflow passes when it succeeded and every action of the API integration completed.
+    // The workflow passes when the execution succeeded, this app's actions completed, and no action failed.
+    // A run can end Completed with a failed action when that action continues on error.
     workflowVerdict(execution, activities, appId) {
       if (!execution) return { workflow: 'FAIL', note: 'no execution record' };
-      if (!helpers.finished(execution.status)) return { workflow: 'FAIL', note: `the execution was still ${execution.status} at the time limit` };
-      const api = (activities || []).filter((a) => a.activity && a.activity.app && (!appId || a.activity.app.id === appId));
-      const summary = (activities || []).map((a) => `${(a.activity && a.activity.name) || a.node_id}: ${a.ui_status || a.status}`).join(', ');
-      if (!ok(execution.status)) return { workflow: 'FAIL', note: `execution ${execution.status} (${summary})` };
+      const st = state(execution.status);
+      const acts = activities || [];
+      const actStatus = (a) => a.ui_status || a.status;
+      const summary = acts.map((a) => `${(a.activity && a.activity.name) || a.node_id}: ${actStatus(a)}`).join(', ');
+      if (st === 'running') return { workflow: 'FAIL', note: `the execution was still ${execution.status || 'not listed'} at the time limit` };
+      if (st === 'blocked') return { workflow: 'FAIL', note: `the execution is waiting for a person (${execution.status}) (${summary})` };
+      if (st === 'unknown') return { workflow: 'FAIL', note: `unknown execution status "${execution.status}" (${summary})` };
+      if (st !== 'pass') return { workflow: 'FAIL', note: `execution ${execution.status} (${summary})` };
+      const api = acts.filter((a) => a.activity && a.activity.app && (!appId || a.activity.app.id === appId));
       if (!api.length) return { workflow: 'FAIL', note: `the execution has no action from this app (${summary})` };
-      const bad = api.filter((a) => !ok(a.ui_status || a.status));
-      if (bad.length) return { workflow: 'FAIL', note: `${bad.map((a) => a.activity.name).join(', ')} did not complete (${summary})` };
+      const bad = acts.filter((a) => (api.includes(a) ? state(actStatus(a)) !== 'pass' : ['fail', 'unknown'].includes(state(actStatus(a)))));
+      if (bad.length) return { workflow: 'FAIL', note: `${bad.map((a) => (a.activity && a.activity.name) || a.node_id).join(', ')} did not complete (${summary})` };
       return { workflow: 'PASS', note: `execution ${execution.status} (${summary})` };
     },
   };
