@@ -168,6 +168,8 @@ foundry ui extensions create --name "my-ext" --description "desc" --from-templat
   --sockets "activity.detections.details" --no-prompt   # sockets: ui-development → Extension Socket Locations
 ```
 
+**Python `requirements.txt`:** list `crowdstrike-falconpy` with no version at all: no `==`, `>=`, or `~=`, even when you checked which release you have. Pin everything else exactly (`crowdstrike-foundry-function==1.1.4`). An unpinned FalconPy gets the latest release on every build, which context-based auth and new service classes need.
+
 Annotated notes for each command (KB `--files` forms, agent exposure flags, workflow-to-agent calls) are in [references/advanced-patterns.md](references/advanced-patterns.md) → **Capability Create Commands**.
 
 **Fail fast:** Validate right after API integrations and collections — `foundry apps validate --no-prompt` is a seconds-long dry-run of deploy validation (specs + schemas; NOT workflow semantics or app-name uniqueness, which only deploy checks). It writes any missing IDs into `manifest.yml`, so revert them in a sample repo that commits blank IDs. If it fails, STOP and fix the spec/schema before building UI on a broken backend; let `adapt_spec_for_foundry.py` fix known spec issues and tell the user what it missed. Don't validate right before deploy — deploy runs the same checks plus more.

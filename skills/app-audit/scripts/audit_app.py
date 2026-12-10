@@ -34,6 +34,9 @@ SECRET_ENV = re.compile(
     r"""(?!FALCON_)[A-Z0-9_]*(?:KEY|TOKEN|SECRET|PASSWORD)[A-Z0-9_]*["']"""
 )
 SOURCE_SUFFIX = {"python": ".py", "go": ".go"}
+# A crowdstrike-falconpy requirement with any version specifier after the name (and optional extras).
+FALCONPY_PINNED = re.compile(
+    r"^\s*crowdstrike-falconpy\s*(\[[^\]]*\])?\s*(?P<spec>[<>=!~][^#;\r\n]*?)\s*(?=[#;]|$)", re.I | re.M)
 FAAS_REF = re.compile(r"\.FaaS\.([A-Za-z0-9_-]+)\.([A-Za-z0-9_-]+)\.([A-Za-z0-9_-]+)")
 SEVERITY_ORDER = {"error": 0, "warn": 1, "info": 2}
 # What the UI blueprints ship for their own repo, which scaffolding copies into each page and extension.
@@ -199,11 +202,26 @@ class Audit:
                                      "exports. Use an API integration so the platform manages it.",
                                      "functions-development: Credential Management")
 
+            if func.get("language") == "python":
+                self._check_falconpy_version(fdir / "requirements.txt")
+
         if stray_caches:
             self.add("pycache-not-ignored", "warn", "manifest.yml",
                      f"{len(stray_caches)} __pycache__/ director{'y' if len(stray_caches) == 1 else 'ies'} "
                      f"would be deployed ({stray_caches[0]}/ ...); add '{PYCACHE_PATTERN}' to ignored.",
                      "functions-development: requirements.txt Best Practices", fixable=True)
+
+    def _check_falconpy_version(self, req):
+        """FalconPy goes unpinned so each build gets the latest SDK."""
+        if not req.is_file():
+            return
+        for lineno, line in enumerate(req.read_text(encoding="utf-8", errors="ignore").splitlines(), 1):
+            match = FALCONPY_PINNED.match(line)
+            if match:
+                self.add("falconpy-pinned", "warn", f"{req.relative_to(self.app).as_posix()}:{lineno}",
+                         f"crowdstrike-falconpy is limited to '{match.group('spec').strip()}'. List it with "
+                         "no version so each build gets the latest SDK.",
+                         "functions-development: requirements.txt Best Practices", fixable=True)
 
     # ── workflows ─────────────────────────────────────────────
     def _handler(self, fname, hname):
@@ -457,6 +475,18 @@ def apply_fixes(app_dir, findings):
             elif path.exists():
                 path.unlink()
             fixed.append(f)
+        elif f.check == "falconpy-pinned":
+            rel, lineno = f.file.rsplit(":", 1)
+            path = app / rel
+            lines = path.read_text(encoding="utf-8").splitlines(keepends=True)
+            i = int(lineno) - 1
+            match = FALCONPY_PINNED.match(lines[i])
+            if match:
+                rest = lines[i][match.end("spec"):]
+                tail = "  " + rest.lstrip() if rest.strip() else rest.lstrip(" \t")
+                lines[i] = lines[i][:match.start("spec")].rstrip() + tail
+                path.write_text("".join(lines), encoding="utf-8")
+                fixed.append(f)
         elif f.check == "provision-on-install-missing":
             path = app / f.file
             before = path.read_text(encoding="utf-8")

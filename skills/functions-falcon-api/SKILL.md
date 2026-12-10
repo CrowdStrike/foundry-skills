@@ -86,6 +86,8 @@ if __name__ == '__main__':
 FalconPy already reads env vars internally, so writing a `get_falcon_client()` wrapper adds no value and breaks context auth in the cloud.
 
 
+In `requirements.txt`, list `crowdstrike-falconpy` with no version (no `==`, `>=`, or `~=`), so each build gets the latest release. Pin the other packages exactly.
+
 ## Go: FDK Helper Authentication
 
 Go requires the FDK helper to get cloud and user-agent configuration:

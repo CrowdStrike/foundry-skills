@@ -339,7 +339,7 @@ Reference implementations:
 
 ### requirements.txt Best Practices
 
-Pin all dependencies to exact versions (`==`) for reproducible builds and supply chain safety. The one exception is `crowdstrike-falconpy`, which should be left unpinned so functions always pick up the latest SDK (needed for context-based auth and new service classes). Ensure the file ends with a trailing newline.
+Pin all dependencies to exact versions (`==`) for reproducible builds and supply chain safety. The one exception is `crowdstrike-falconpy`: list it with no version at all, not `==`, `>=`, or `~=`, even after checking which release is installed. Functions then always pick up the latest SDK, which context-based auth and new service classes need. Ensure the file ends with a trailing newline.
 
 ```
 crowdstrike-foundry-function==1.1.4
