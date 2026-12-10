@@ -713,9 +713,10 @@ for ((idx=0; idx<APP_COUNT; idx++)); do
   printf "    Install:   %s     UI: %s\n" "$inst_icon" "$ui_icon"
   printf "    Workflow:  %s     Uninstall: %s\n" "$wf_icon" "$uninst_icon"
 
-  # Count fully verified (all PASS)
+  # Fully verified: install, UI and uninstall passed, and the workflow passed or was skipped (none to run)
   if echo "$INSTALL_STATUS" | grep -qi "PASS" && \
      echo "$UI_STATUS" | grep -qi "PASS" && \
+     echo "$WF_STATUS" | grep -qiE "PASS|SKIP" && \
      echo "$UNINST_STATUS" | grep -qi "PASS"; then
     FULLY_VERIFIED=$((FULLY_VERIFIED + 1))
   fi

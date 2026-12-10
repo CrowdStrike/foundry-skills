@@ -8,6 +8,8 @@
 // Each step waits on the console's own API responses or on an element, never on a fixed sleep, and the result
 // says what each response returned. Results use the field names in verify-result-schema.json.
 async (page) => {
+  // A finished execution or action that worked. The executions API returned "Succeeded" on a live run.
+  const ok = (status) => /^(completed|succeeded)$/i.test(String(status || '').trim());
   // Verdicts from captured responses. Kept apart from the page code so tests can call them directly.
   const helpers = {
     // The extension's own call to its API integration: 200 with no errors means it got data.
@@ -19,21 +21,22 @@ async (page) => {
       const why = errors.map((e) => e.message).filter(Boolean).join('; ') || `HTTP ${last.status}`;
       return { ui: 'FAIL', note: `the extension's API call failed: ${why}` };
     },
-    // An execution's status as the execution log reads it ("Completed", "Failed", "In progress", or "Inprogress").
+    // An execution's status: the log page shows "Completed", "Failed" or "In progress", and the executions API
+    // returned "Succeeded" for a finished run.
     finished(status) {
       return Boolean(status) && !/^(in ?progress|pending|running)$/i.test(String(status).trim());
     },
-    // The workflow passes when it finished as Completed and every action of the API integration completed.
+    // The workflow passes when it succeeded and every action of the API integration completed.
     workflowVerdict(execution, activities, appId) {
       if (!execution) return { workflow: 'FAIL', note: 'no execution record' };
       if (!helpers.finished(execution.status)) return { workflow: 'FAIL', note: `the execution was still ${execution.status} at the time limit` };
       const api = (activities || []).filter((a) => a.activity && a.activity.app && (!appId || a.activity.app.id === appId));
       const summary = (activities || []).map((a) => `${(a.activity && a.activity.name) || a.node_id}: ${a.ui_status || a.status}`).join(', ');
-      if (!/^completed$/i.test(execution.status)) return { workflow: 'FAIL', note: `execution ${execution.status} (${summary})` };
+      if (!ok(execution.status)) return { workflow: 'FAIL', note: `execution ${execution.status} (${summary})` };
       if (!api.length) return { workflow: 'FAIL', note: `the execution has no action from this app (${summary})` };
-      const bad = api.filter((a) => !/^completed$/i.test(a.ui_status || a.status));
+      const bad = api.filter((a) => !ok(a.ui_status || a.status));
       if (bad.length) return { workflow: 'FAIL', note: `${bad.map((a) => a.activity.name).join(', ')} did not complete (${summary})` };
-      return { workflow: 'PASS', note: `execution Completed (${summary})` };
+      return { workflow: 'PASS', note: `execution ${execution.status} (${summary})` };
     },
   };
 

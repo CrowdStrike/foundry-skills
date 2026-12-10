@@ -68,7 +68,7 @@ test('an HTTP error with no error list still fails and reports the status', asyn
 });
 
 for (const [status, done] of [
-  ['Completed', true], ['Failed', true], ['Cancelled', true],
+  ['Completed', true], ['Succeeded', true], ['Failed', true], ['Cancelled', true],
   ['In progress', false], ['Inprogress', false], ['Pending', false], ['Running', false], ['', false], [undefined, false],
 ]) {
   test(`execution status ${JSON.stringify(status)} is ${done ? 'finished' : 'not finished'}`, async () => {
@@ -76,6 +76,19 @@ for (const [status, done] of [
     assert.equal(helpers.finished(status), done);
   });
 }
+
+// The shape the executions API returned on a live run: "Succeeded" for the execution, and a skipped
+// action from another app beside the API integration's completed one.
+test('a succeeded execution whose API action completed passes', async () => {
+  const { helpers } = await load();
+  const v = helpers.workflowVerdict(
+    { status: 'Succeeded' },
+    [activity('Send email', 'Skipped'), activity('listUsers', 'Completed', APP_ID), activity('Print data', 'Completed')],
+    APP_ID,
+  );
+  assert.equal(v.workflow, 'PASS');
+  assert.match(v.note, /execution Succeeded/);
+});
 
 test('a completed execution whose API action completed passes', async () => {
   const { helpers } = await load();
