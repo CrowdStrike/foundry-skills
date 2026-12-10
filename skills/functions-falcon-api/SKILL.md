@@ -37,7 +37,7 @@ For exposing external APIs to Foundry via OpenAPI specs, see **api-integrations*
 
 ## Python: Zero-Argument Authentication
 
-FalconPy Service Classes require zero arguments when called inside Foundry Function handlers. The `crowdstrike.foundry.function` FDK provides the handler decorator that enables automatic authentication:
+FalconPy Service Classes take zero arguments inside Foundry Function handlers. The `crowdstrike.foundry.function` FDK's handler decorator handles authentication:
 
 ```python
 from logging import Logger
@@ -83,10 +83,7 @@ if __name__ == '__main__':
 - **In Foundry cloud**: Uses context-based authentication injected by the platform
 - **Locally**: Reads `FALCON_CLIENT_ID` and `FALCON_CLIENT_SECRET` from environment variables
 
-FalconPy already reads env vars internally, so writing a `get_falcon_client()` wrapper adds no value and breaks context auth in the cloud.
-
-
-In `requirements.txt`, list `crowdstrike-falconpy` with no version (no `==`, `>=`, or `~=`), so each build gets the latest release. Pin the other packages exactly.
+FalconPy already reads env vars internally, so a `get_falcon_client()` wrapper adds nothing and breaks context auth. In `requirements.txt`, give `crowdstrike-falconpy` no version (no `==`, `>=`, `~=`).
 
 ## Go: FDK Helper Authentication
 
@@ -139,7 +136,7 @@ func main() {
 ```python
 @func.handler(method='GET', path='/api/detections')
 def get_detections(request: Request, config, logger) -> Response:
-    falcon = Alerts()  # Zero-arg — auth is automatic
+    falcon = Alerts()
 
     severity_min = int(request.params.query.get("severity_min", ["70"])[0])  # 1-100 scale
     limit = min(int(request.params.query.get("limit", ["50"])[0]), 100)
@@ -255,7 +252,7 @@ def run_logscale_query(ngsiem, query_string, start, end, logger, max_wait=40):
 
 @func.handler(method='POST', path='/api/query')
 def handle_query(request: Request, config: Union[Dict[str, Any], None], logger: Logger) -> Response:
-    ngsiem = NGSIEM()  # Zero-arg auth — automatic in Foundry
+    ngsiem = NGSIEM()
 
     query = request.body.get("query", "")
     start = request.body.get("start", "24h")
