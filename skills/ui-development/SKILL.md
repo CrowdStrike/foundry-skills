@@ -52,6 +52,8 @@ foundry ui extensions create --name "my-ext" --description "Description" --from-
 foundry ui extensions create --name "my-ext" --description "Description" --from-template "Vanilla JS" --sockets "activity.detections.details" --no-prompt
 ```
 
+After each `create`, delete the blueprint repo's own files from the new folder: `rm -rf ui/pages/<name>/LICENSE ui/pages/<name>/README.md ui/pages/<name>/.github` (or `ui/extensions/<name>/...`). Scaffolding copies them in, and they describe the blueprint, not the app. `app-audit --fix` removes any that are left.
+
 **Vanilla JS** needs no `npm install` or `npm run build`. The importmap loads foundry-js from CDN. Use it for simple extensions that display data or make API calls without complex state management. Deploy works with just the raw `src/` files.
 
 > **`--homepage` / `homepage:` is not a navigation link.** To change the homepage later, run `foundry ui set-homepage --ref pages.<name> --no-prompt`. It sets the app's root page only and doesn't add a side-menu entry. Only `ui.navigation.links` (via `foundry ui navigation add`) creates a menu item, so an app can be reachable at root yet absent from the menu. Add a nav link for every page you want listed.

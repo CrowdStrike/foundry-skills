@@ -16,6 +16,7 @@ import argparse
 import json
 import os
 import re
+import shutil
 import sys
 from dataclasses import asdict, dataclass
 from pathlib import Path
@@ -35,6 +36,13 @@ SECRET_ENV = re.compile(
 SOURCE_SUFFIX = {"python": ".py", "go": ".go"}
 FAAS_REF = re.compile(r"\.FaaS\.([A-Za-z0-9_-]+)\.([A-Za-z0-9_-]+)\.([A-Za-z0-9_-]+)")
 SEVERITY_ORDER = {"error": 0, "warn": 1, "info": 2}
+# What the UI blueprints ship for their own repo, which scaffolding copies into each page and extension.
+BLUEPRINT_LEFTOVERS = {
+    "LICENSE": "the blueprint repo's license, copied in by scaffolding; the app's own license belongs at its root.",
+    "README.md": "the blueprint repo's README, copied in by scaffolding; it describes the blueprint, not this app.",
+    ".github": "the blueprint repo's CI and Dependabot config, copied in by scaffolding.",
+}
+BLUEPRINT_CI_FILES = {"dependabot.yml", "workflows/main.yml"}
 
 
 @dataclass
@@ -95,6 +103,22 @@ def _string_leaves(node):
     elif isinstance(node, list):
         for v in node:
             yield from _string_leaves(v)
+
+
+def _is_blueprint_copy(path):
+    """True only when the content shows it came from a blueprint, so --fix never deletes a file a person wrote."""
+    try:
+        if path.name == ".github":
+            files = {p.relative_to(path).as_posix() for p in path.rglob("*") if p.is_file()}
+            main_yml = path / "workflows/main.yml"
+            return (files <= BLUEPRINT_CI_FILES and main_yml.is_file()
+                    and "name: Blueprint CI" in main_yml.read_text(encoding="utf-8"))
+        text = path.read_text(encoding="utf-8")
+    except (OSError, UnicodeDecodeError):
+        return False
+    if path.name == "README.md":
+        return text.startswith("# foundry-js-blueprint-")
+    return text.startswith("MIT License") and "CrowdStrike" in text
 
 
 class Audit:
@@ -315,6 +339,23 @@ class Audit:
                              "src/ is newer than dist/; deploy would ship the previous build. Run npm run build.",
                              "development-workflow: Step 7")
 
+    def check_blueprint_leftovers(self):
+        """ui pages/extensions create copies the blueprint repo's own LICENSE, README.md and .github in."""
+        for kind in ("pages", "extensions"):
+            base = self.app / "ui" / kind
+            if not base.is_dir():
+                continue
+            for folder in sorted(p for p in base.iterdir() if p.is_dir()):
+                for name, why in BLUEPRINT_LEFTOVERS.items():
+                    path = folder / name
+                    if not path.exists():
+                        continue
+                    from_blueprint = _is_blueprint_copy(path)
+                    self.add("blueprint-leftover", "warn", str(path.relative_to(self.app)),
+                             f"{why} Delete it."
+                             + ("" if from_blueprint else " It doesn't match the blueprint's copy, so check it first."),
+                             "ui-development: CLI Scaffolding", fixable=from_blueprint)
+
     def run(self):
         """Run every check and return findings, most severe first."""
         if not self.manifest_path.is_file():
@@ -329,6 +370,7 @@ class Audit:
         self.check_workflows()
         self.check_api_integrations()
         self.check_ui()
+        self.check_blueprint_leftovers()
         self.findings.sort(key=lambda f: (SEVERITY_ORDER[f.severity], f.check, f.file))
         return self.findings
 
@@ -408,6 +450,13 @@ def apply_fixes(app_dir, findings):
             if after != before:
                 path.write_text(after, encoding="utf-8")
                 fixed.append(f)
+        elif f.check == "blueprint-leftover":
+            path = app / f.file
+            if path.is_dir():
+                shutil.rmtree(path)
+            elif path.exists():
+                path.unlink()
+            fixed.append(f)
         elif f.check == "provision-on-install-missing":
             path = app / f.file
             before = path.read_text(encoding="utf-8")
