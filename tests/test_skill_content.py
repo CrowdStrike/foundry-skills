@@ -818,13 +818,16 @@ class TestSkillLinksStayInPackage:
         (skill / "SKILL.md").write_text(
             "# Alpha\n\n## Keeping the secret: in 1Password\n\n## Notes\n\n## Notes\n\n"
             "- A list item with a fence:\n\n  ```bash\n  # not-a-heading\n  ```\n\n"
-            "[a](#keeping-the-secret-in-1password) [b](#notes) [c](#notes-1) [d](#not-a-heading)\n"
+            "- A fence opened inside a list item:\n\n  ```bash\n# also-not-a-heading\n  ```\n\n"
+            "[a](#keeping-the-secret-in-1password) [b](#notes) [c](#notes-1) [d](#not-a-heading)"
+            " [e](#also-not-a-heading)\n"
         )
         (skill / "references" / "page.md").write_text(
             "[back](../SKILL.md#notes) [gone](../SKILL.md#missing)\n"
         )
         assert self._broken_anchors(str(tmp_path)) == [
-            "alpha/SKILL.md:15 -> #not-a-heading",
+            "alpha/SKILL.md:21 -> #not-a-heading",
+            "alpha/SKILL.md:21 -> #also-not-a-heading",
             "alpha/references/page.md:1 -> ../SKILL.md#missing",
         ]
 
