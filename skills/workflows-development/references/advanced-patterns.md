@@ -2,6 +2,24 @@
 
 > Parent skill: [workflows-development](../SKILL.md)
 
+## Event (Signal) Triggers
+
+A workflow that runs when something happens (a new detection, a case update) uses a Signal trigger. `event:` is the trigger's category, not its display name:
+
+```yaml
+trigger:
+  next:
+    - first_action
+  name: Detection            # display label only
+  event: Investigatable      # the category; Investigatable/NGSIEM, Investigatable/IDP, ...
+  type: Signal
+  version_constraint: ~1
+```
+
+Look the category and its field paths up rather than guessing them. `foundry workflows triggers view --no-prompt`, run in the app directory, prints every trigger in the CID as JSON with `category`, `name`, and `fields[].name`. `--name <category> --mock` prints a sample payload. Every `Investigatable` category exposes `Trigger.Detection.Severity`, `.Name`, `.DetectionID`, and `.Status` (CLI 2.1.3, us-2). The subcategories add product fields such as `Trigger.Detection.NGSIEM.RiskScore`.
+
+Keep `version_constraint: ~1`: the pin decides the namespace, and an unpinned trigger exposes the same data as `Trigger.Category.*` instead. **`foundry apps validate` doesn't check triggers**: it passed a made-up `event:`, a missing `type:`, and a `Trigger.Category.*` path under `~1`. Deploy does check `event:`: this shape deployed in an app on us-2 (2026-12-11), and a made-up `event:` failed with `ARTIFACT_DISTRIBUTION_FAILED`. A path from the wrong namespace (`Trigger.Category.*` under `~1`) gets further: validate, deploy, and release all pass, and then installing the app fails. The catalog shows **Install failed** with no reason, `foundry apps logs` still records `INSTALL_SUCCEEDED`, and no workflow is created (us-2, 2026-12-11; the same app with `Trigger.Detection.*` installed and created its workflow). Copy paths from `triggers view` or the editor's **Workflow data** panel.
+
 ## Testing Workflows
 
 ```bash

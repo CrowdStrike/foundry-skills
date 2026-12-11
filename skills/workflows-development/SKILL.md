@@ -40,13 +40,13 @@ foundry workflows actions view --name "ClickSend - Send Email" --no-prompt --moc
 foundry workflows triggers view --no-prompt                      # List triggers
 ```
 
-> **Use `--no-prompt` on `actions view`/`triggers view`**: without it, multiple matches prompt and fail headless (`no TTY available`); with it they're listed. `--output-schema` and `--mock` need a `--name` matching exactly one action, or they fail with "multiple actions match". The bundled `action_search.py` works without a manifest directory — see [references/action-discovery.md](references/action-discovery.md).
+> **Use `--no-prompt` on `actions view`/`triggers view`**: without it, multiple matches prompt and fail headless (`no TTY available`). `--output-schema` and `--mock` need a `--name` matching exactly one action. Both need the app directory; `action_search.py` doesn't ([references/action-discovery.md](references/action-discovery.md)).
 
 ## Workflow Structure
 
 ### Trigger + Actions Format (standard)
 
-This is the format produced by `foundry workflows create` and used by many Foundry sample apps — a `trigger:` (with `next:` naming the first action) plus an `actions:` map where each action carries an `id`, `properties`, `version_constraint`, and optional `next:`, closing with `output_fields: []`. See [references/workflow-examples.md](references/workflow-examples.md#standard-trigger-actions-format) for the full canonical YAML (on-demand Okta list → print).
+The format `foundry workflows create` produces and most samples use: a `trigger:` (with `next:` naming the first action) plus an `actions:` map where each action carries an `id`, `properties`, `version_constraint`, and optional `next:`, closing with `output_fields: []`. See [references/workflow-examples.md](references/workflow-examples.md#standard-trigger-actions-format) for the full canonical YAML (on-demand Okta list → print).
 
 **Trigger types:**
 
@@ -54,6 +54,7 @@ This is the format produced by `foundry workflows create` and used by many Found
 |------|--------|
 | On demand | `name: On demand`, `type: On demand` |
 | Scheduled | `event: Schedule`, `schedule: {time_cycle: "0 */6 * * *", tz: Etc/UTC}` |
+| Event | `type: Signal`, `event: <category>`, `~1` ([more](references/advanced-patterns.md#event-signal-triggers)) |
 
 **Trigger parameters** (inputs the console prompts for when an on-demand workflow runs) are a JSON Schema object under `trigger:`, read in actions as `${data['name']}`:
 
