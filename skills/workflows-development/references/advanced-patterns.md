@@ -2,6 +2,24 @@
 
 > Parent skill: [workflows-development](../SKILL.md)
 
+## Event (Signal) Triggers
+
+A workflow that runs when something happens (a new detection, a case update) uses a Signal trigger. `event:` is the trigger's category, not its display name:
+
+```yaml
+trigger:
+  next:
+    - first_action
+  name: Detection            # display label only
+  event: Investigatable      # the category; Investigatable/NGSIEM, Investigatable/IDP, ...
+  type: Signal
+  version_constraint: ~1
+```
+
+Look the category and its field paths up rather than guessing them. `foundry workflows triggers view --no-prompt`, run in the app directory, prints every trigger in the CID as JSON with `category`, `name`, and `fields[].name`. `--name <category> --mock` prints a sample payload. Every `Investigatable` category exposes `Trigger.Detection.Severity`, `.Name`, `.DetectionID`, and `.Status` (CLI 2.1.3, us-2). The subcategories add product fields such as `Trigger.Detection.NGSIEM.RiskScore`.
+
+Keep `version_constraint: ~1`: the pin decides the namespace, and an unpinned trigger exposes the same data as `Trigger.Category.*` instead. **`foundry apps validate` doesn't check triggers**: it passed a made-up `event:`, a missing `type:`, and a `Trigger.Category.*` path under `~1`, so a clean validate says nothing about the trigger. Deploy and check the workflow in the console, where the editor's **Workflow data** panel lists the real paths.
+
 ## Testing Workflows
 
 ```bash
