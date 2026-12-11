@@ -168,7 +168,9 @@ foundry ui extensions create --name "my-ext" --description "desc" --from-templat
   --sockets "activity.detections.details" --no-prompt   # sockets: ui-development → Extension Socket Locations
 ```
 
-Annotated notes for each command (KB `--files` forms, agent exposure flags, workflow-to-agent calls) are in [references/advanced-patterns.md](references/advanced-patterns.md) → **Capability Create Commands**.
+**Python `requirements.txt`:** give `crowdstrike-falconpy` no version (no `==`, `>=`, `~=`, even after checking yours); pin the rest exactly.
+
+Notes for each command (KB `--files` forms, agent exposure flags, workflow-to-agent calls) are in [references/advanced-patterns.md](references/advanced-patterns.md) → **Capability Create Commands**.
 
 **Fail fast:** Validate right after API integrations and collections — `foundry apps validate --no-prompt` is a seconds-long dry-run of deploy validation (specs + schemas; NOT workflow semantics or app-name uniqueness, which only deploy checks). It writes any missing IDs into `manifest.yml`, so revert them in a sample repo that commits blank IDs. If it fails, STOP and fix the spec/schema before building UI on a broken backend; let `adapt_spec_for_foundry.py` fix known spec issues and tell the user what it missed. Don't validate right before deploy — deploy runs the same checks plus more.
 
@@ -185,7 +187,7 @@ The CLI scaffolds structure but cannot generate app logic. Delegate to sub-skill
 
 > **Load the relevant sub-skill before writing domain-specific code.** Foundry formats and SDK calls differ from what general knowledge suggests — writing without the sub-skill loaded is the top cause of invented formats (wrong workflow YAML, raw HTTP instead of FalconPy, agents created before their KBs). The per-capability "what goes wrong without it" table is in [references/advanced-patterns.md](references/advanced-patterns.md) → **Sub-Skill Loading**.
 
-**Save turns.** Every turn resends the whole conversation, so the number of turns drives a build's cost more than the size of any file. Load each sub-skill when you reach its step, in the same turn as that step's first command, not in a turn of its own. Read each `SKILL.md` separately: concatenating several in one shell command overflows the output limit and costs a turn to read back. Each sub-skill's `SKILL.md` covers the common case. Open a reference only for what it doesn't cover, and read it once rather than in several `grep`/`sed` slices. Chain dependent commands with `&&` in one Bash call.
+**Save turns.** Every turn resends the whole conversation, so turns drive cost more than file size. Load each sub-skill when you reach its step, in the same turn as that step's first command, not in a turn of its own. Read each `SKILL.md` separately: concatenating several in one command overflows the output limit. Each sub-skill's `SKILL.md` covers the common case. Open a reference only for what it doesn't cover, and read it once rather than in several `grep`/`sed` slices. Chain dependent commands with `&&` in one Bash call.
 
 ### Step 7: Final Build and Deploy
 

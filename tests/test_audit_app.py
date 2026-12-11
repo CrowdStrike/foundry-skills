@@ -591,3 +591,52 @@ def test_fix_keeps_a_github_folder_with_extra_files(tmp_path):
 def test_readme_at_the_app_root_is_not_a_leftover(tmp_path):
     write_app(tmp_path, {"name": "ui"}, {"README.md": "# foundry-js-blueprint-react\n", "ui/pages/home/src/a.js": ""})
     assert leftovers(tmp_path) == []
+# ── FalconPy version ─────────────────────────────────────────
+
+
+def python_app(root, requirements):
+    return write_app(root, {"name": "py", "functions": [function("lookup", [handler("lookup_host")])]},
+                     {"functions/lookup/main.py": "", "functions/lookup/requirements.txt": requirements})
+
+
+@pytest.mark.parametrize("line, spec", [
+    ("crowdstrike-falconpy==1.6.6", "==1.6.6"),
+    ("crowdstrike-falconpy==1.6.7", "==1.6.7"),
+    ("crowdstrike-falconpy>=1.4.7", ">=1.4.7"),
+    ("crowdstrike-falconpy ~= 1.5", "~= 1.5"),
+    ("CrowdStrike-FalconPy[dev]>=1.5,<2", ">=1.5,<2"),
+], ids=["exact-old", "exact-latest", "floor", "compatible", "extras-and-range"])
+def test_falconpy_with_any_version_is_flagged(tmp_path, line, spec):
+    python_app(tmp_path, f"crowdstrike-foundry-function==1.1.4\n{line}\n")
+    found = [f for f in Audit(tmp_path).run() if f.check == "falconpy-pinned"]
+    assert [(f.file, f.fixable) for f in found] == [("functions/lookup/requirements.txt:2", True)]
+    assert f"'{spec}'" in found[0].message
+
+
+@pytest.mark.parametrize("requirements", [
+    "crowdstrike-foundry-function==1.1.4\ncrowdstrike-falconpy\n",
+    "crowdstrike-falconpy  # latest SDK\n",
+    "crowdstrike-falconpy-extra==1.0\n",
+    "# crowdstrike-falconpy==1.6.6\ncrowdstrike-falconpy\n",
+], ids=["unpinned", "unpinned-with-comment", "other-package", "commented-out-pin"])
+def test_unpinned_falconpy_is_fine(tmp_path, requirements):
+    assert "falconpy-pinned" not in checks(python_app(tmp_path, requirements))
+
+
+@pytest.mark.parametrize("line, fixed", [
+    ("crowdstrike-falconpy==1.6.6", "crowdstrike-falconpy"),
+    ("crowdstrike-falconpy >= 1.4.7  # min for Alerts", "crowdstrike-falconpy  # min for Alerts"),
+    ("crowdstrike-falconpy[dev]>=1.5", "crowdstrike-falconpy[dev]"),
+], ids=["exact", "floor-with-comment", "extras"])
+def test_fix_strips_the_falconpy_version_only(tmp_path, line, fixed):
+    python_app(tmp_path, f"crowdstrike-foundry-function==1.1.4\n{line}\nrequests==2.32.5\n")
+    assert main([str(tmp_path), "--fix"]) == 0
+    req = (tmp_path / "functions/lookup/requirements.txt").read_text()
+    assert req == f"crowdstrike-foundry-function==1.1.4\n{fixed}\nrequests==2.32.5\n"
+    assert "falconpy-pinned" not in checks(tmp_path)
+
+
+def test_falconpy_pin_in_a_go_function_folder_is_ignored(tmp_path):
+    write_app(tmp_path, {"name": "go", "functions": [function("lookup", [handler("lookup_host")], language="go")]},
+              {"functions/lookup/main.go": "package main\n", "functions/lookup/requirements.txt": "crowdstrike-falconpy==1.6.6\n"})
+    assert "falconpy-pinned" not in checks(tmp_path)

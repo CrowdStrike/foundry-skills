@@ -37,6 +37,7 @@ It exits `1` when an error-level finding remains. Each finding names the skill a
 | `provision-on-install-missing` | warn, fixable | Installing won't create the workflow. Leave it off only when the app provisions the workflow itself through the Workflows API, as rapid-response and scalable-rtr do. |
 | `provision-on-install-false` | info | Fine when deliberate. |
 | `pycache-not-ignored` | warn, fixable | A local `__pycache__/` would deploy. The CLI already skips hidden paths like `.venv/`. |
+| `falconpy-pinned` | warn, fixable | A Python function's `requirements.txt` gives `crowdstrike-falconpy` a version (`==`, `>=`, `~=`, or a range). It should have none, so each build gets the latest SDK. |
 | `secret-in-env` | warn | A function reads a key, token, secret, or password from an environment variable, which is visible in app exports. |
 | `server-url-protocol` | error | An OpenAPI server URL with variables starts with `https://` or `http://`, so the protocol doubles. |
 | `server-variable-default` | warn | A server variable has a `default` but no `enum`, which renders as a one-value dropdown. |
@@ -47,7 +48,7 @@ It exits `1` when an error-level finding remains. Each finding names the skill a
 
 ## Fixing Findings
 
-`--fix` applies only the fixes marked fixable: it adds the `__pycache__` pattern to `ignored:` and `provision_on_install: true` to workflows that lack it. It also deletes blueprint leftovers, but only a file whose content matches the blueprint's copy. A README, LICENSE, or `.github/` the user changed stays in the report for them to decide. The two insertions are single lines that leave the rest of the file as written. A workflow in flow style (`{name: ...}`) or without a top-level `name:` or `description:` line is left alone and stays in the report; add the key by hand. Tell the user what `--fix` will change before running it, and show the diff afterward.
+`--fix` applies only the fixes marked fixable: it adds the `__pycache__` pattern to `ignored:`, adds `provision_on_install: true` to workflows that lack it, and strips the version from `crowdstrike-falconpy` (keeping any extras and comment). Those edits change one line each and leave the rest of the file as written. It also deletes blueprint leftovers, but only a file whose content matches the blueprint's copy. A README, LICENSE, or `.github/` the user changed stays in the report for them to decide. A workflow in flow style (`{name: ...}`) or without a top-level `name:` or `description:` line is left alone and stays in the report; add the key by hand. Tell the user what `--fix` will change before running it, and show the diff afterward.
 
 Everything else needs judgment, so handle it with the user:
 
