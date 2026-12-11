@@ -776,29 +776,57 @@ class TestSkillLinksStayInPackage:
 
     @staticmethod
     def _anchors(path):
-        """GitHub-style anchors for every heading in a markdown file."""
-        anchors = set()
-        in_fence = False
+        """GitHub-style anchors for every heading in a markdown file, outside code fences.
+
+        A repeated heading gets GitHub's -1, -2 suffix, and a fence indented in a
+        list item still counts as a fence.
+        """
+        anchors, seen, in_fence = set(), {}, False
         with open(path) as f:
             for line in f:
-                if line.startswith("```"):
+                if line.lstrip().startswith("```"):
                     in_fence = not in_fence
+                    continue
                 m = None if in_fence else re.match(r"#{1,6}\s+(.*?)\s*$", line)
                 if m:
                     slug = re.sub(r"[^\w\- ]", "", m.group(1).lower()).replace(" ", "-")
-                    anchors.add(slug)
+                    count = seen.get(slug, 0)
+                    seen[slug] = count + 1
+                    anchors.add(slug if count == 0 else f"{slug}-{count}")
         return anchors
 
-    def test_link_anchors_exist(self):
+    @classmethod
+    def _broken_anchors(cls, skills_dir=os.path.join(_ROOT, "skills")):
         offenders = []
-        for _skill_dir, path, lineno, target in self._links():
+        for _skill_dir, path, lineno, target in cls._links(skills_dir):
             if "#" not in target:
                 continue
             file_part, anchor = target.split("#", 1)
             resolved = os.path.join(os.path.dirname(path), file_part) if file_part else path
-            if os.path.isfile(resolved) and anchor not in self._anchors(resolved):
-                offenders.append(self._where(path, lineno, target))
+            if os.path.isfile(resolved) and anchor not in cls._anchors(resolved):
+                offenders.append(f"{os.path.relpath(path, skills_dir)}:{lineno} -> {target}")
+        return offenders
+
+    def test_link_anchors_exist(self):
+        offenders = self._broken_anchors()
         assert not offenders, f"links point at missing headings: {offenders}"
+
+    def test_anchor_check_reads_headings_not_code(self, tmp_path):
+        """Punctuation is dropped, repeats get -1, and a fenced # line isn't a heading."""
+        skill = tmp_path / "alpha"
+        (skill / "references").mkdir(parents=True)
+        (skill / "SKILL.md").write_text(
+            "# Alpha\n\n## Keeping the secret: in 1Password\n\n## Notes\n\n## Notes\n\n"
+            "- A list item with a fence:\n\n  ```bash\n  # not-a-heading\n  ```\n\n"
+            "[a](#keeping-the-secret-in-1password) [b](#notes) [c](#notes-1) [d](#not-a-heading)\n"
+        )
+        (skill / "references" / "page.md").write_text(
+            "[back](../SKILL.md#notes) [gone](../SKILL.md#missing)\n"
+        )
+        assert self._broken_anchors(str(tmp_path)) == [
+            "alpha/SKILL.md:15 -> #not-a-heading",
+            "alpha/references/page.md:1 -> ../SKILL.md#missing",
+        ]
 
 
 # ── Lessons from a live Next-Gen SIEM app ───────────────────────────────────
