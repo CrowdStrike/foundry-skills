@@ -18,7 +18,7 @@ trigger:
 
 Look the category and its field paths up rather than guessing them. `foundry workflows triggers view --no-prompt`, run in the app directory, prints every trigger in the CID as JSON with `category`, `name`, and `fields[].name`. `--name <category> --mock` prints a sample payload. Every `Investigatable` category exposes `Trigger.Detection.Severity`, `.Name`, `.DetectionID`, and `.Status` (CLI 2.1.3, us-2). The subcategories add product fields such as `Trigger.Detection.NGSIEM.RiskScore`.
 
-Keep `version_constraint: ~1`: the pin decides the namespace, and an unpinned trigger exposes the same data as `Trigger.Category.*` instead. **`foundry apps validate` doesn't check triggers**: it passed a made-up `event:`, a missing `type:`, and a `Trigger.Category.*` path under `~1`, so a clean validate says nothing about the trigger. Deploy and check the workflow in the console, where the editor's **Workflow data** panel lists the real paths.
+Keep `version_constraint: ~1`: the pin decides the namespace, and an unpinned trigger exposes the same data as `Trigger.Category.*` instead. **`foundry apps validate` doesn't check triggers**: it passed a made-up `event:`, a missing `type:`, and a `Trigger.Category.*` path under `~1`. Deploy does check `event:`: this shape deployed in an app on us-2 (2026-12-11), and a made-up `event:` failed with `ARTIFACT_DISTRIBUTION_FAILED`. Deploy didn't reject a `Trigger.Category.*` path under `~1`, though, so copy paths from `triggers view` or the editor's **Workflow data** panel rather than relying on deploy to catch a wrong one.
 
 ## Testing Workflows
 
