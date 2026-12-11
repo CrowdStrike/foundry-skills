@@ -92,7 +92,7 @@ def assess(agent_id: str, prompt: str) -> str:
     return replies[-1]["content"]
 ```
 
-Resolve `agent_id` at runtime, never hardcode it. A lookup by name also returns deleted agents, including ones an earlier install left behind, so one name can match more than one agent; follow **AgentWorks: finding your app's own agents by name** in `functions-falcon-api` [advanced-patterns](../../functions-falcon-api/references/advanced-patterns.md). The poll gives up shortly after the agent's own deadline, which is why the function needs a `--max-exec-duration-seconds` above it (the default is 30 and the maximum 900). Any status it doesn't recognize is left to that timeout rather than looping forever.
+Resolve `agent_id` at runtime, never hardcode it. A lookup by name (`AgentVersions().query_agent_versions_v1(filter="name:'<name>'+is_published:true")`) also returns deleted agents, including ones an earlier install left behind, so one name can match more than one agent. Hydrate each candidate with `Agents().get_studio_agents(ids=agent_ids)`, keep only those with `not is_deleted` and `attribution.origin == "foundry"`, and refuse rather than guess if more than one survives. The `functions-falcon-api` skill's `references/advanced-patterns.md` has the live-verified details. The poll gives up shortly after the agent's own deadline, which is why the function needs a `--max-exec-duration-seconds` above it (the default is 30 and the maximum 900). Any status it doesn't recognize is left to that timeout rather than looping forever.
 
 ## Acting on an Agent's Reply
 

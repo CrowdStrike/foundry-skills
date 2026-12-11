@@ -60,7 +60,7 @@ const body = resource?.response_body;         // Parsed response body
 
 **Gotcha — parameter types must match the OpenAPI spec.** `execute()` types params as `Record<string, unknown>`, so a quoted number compiles and ships, then fails server-side at runtime with `got string want integer`; the extension still renders, so it reads as an API/credential error, not a code bug. Check each parameter's `schema.type` — numbers and booleans unquoted, only `type: string` takes quotes (`{ query: { limit: 25 } }` ✅, `{ query: { limit: '25' } }` ❌).
 
-UI extensions run in sandboxed iframes and cannot make arbitrary HTTP requests. All external API calls must go through `falcon.apiIntegration()`. See [calling-patterns.md](../../api-integrations/references/calling-patterns.md) for calling API integrations from Python and Go functions.
+UI extensions run in sandboxed iframes and cannot make arbitrary HTTP requests. All external API calls must go through `falcon.apiIntegration()`. For calling API integrations from Python and Go functions, see the `api-integrations` skill's `references/calling-patterns.md`.
 
 ## Workflow Execution (Async Polling)
 

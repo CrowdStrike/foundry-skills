@@ -28,6 +28,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 
 ### Fixed
 
+- **Reference pages stay inside their skill** — six `references/` pages linked into sibling skills (`../../<skill>/...`), which point at nothing when a skill is installed on its own, as Codex's per-skill `~/.agents/skills/` setup does. Five now name the skill and file in prose. The `workflow-invocation.md` page in `ai-agents-development` needs the agent-by-name lookup to finish its task, so it now carries the rule itself: filter out deleted agents and refuse when more than one matches.
 - **Spec adapter in the OpenAI bundle** — the skills-only bundle now includes `scripts/python.sh` and its helpers, so the spec adaptation step in `api-integrations` works on a bundle install.
 - **Upgrades confirm handler access changes** — `app-upgrades` now asks before an upgrade adds or removes a function handler's `permissions`, as it already did for roles and artifacts.
 - **OpenAPI hook adapts the right spec** — a relative `--spec` path resolves from the shell's directory, and a command that changes directory first gets a note to adapt the spec by hand instead of an automatic rewrite.

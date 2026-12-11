@@ -337,7 +337,7 @@ actions:
 - Settings UI page writes to collection; workflow reads from it at runtime via a function
 - User doesn't need to pass the channel every time -- it's pre-configured
 
-The `get-channel-config` function reads from the collection using the `CustomStorage` service class — see the Collection CRUD pattern in [functions-development](../../functions-development/references/python-patterns.md).
+The `get-channel-config` function reads from the collection using the `CustomStorage` service class — see the Collection CRUD pattern in the `functions-development` skill's `references/python-patterns.md`.
 
 > **When to use this pattern:** If the app has a settings/config UI page AND a workflow that needs those settings, the workflow should call a function that reads from the collection rather than requiring the user to pass config values as trigger parameters every time.
 
@@ -354,7 +354,7 @@ The `get-channel-config` function reads from the collection using the `CustomSto
 | `${Workflow.Execution.ID}` | Current execution ID |
 | `${Workflow.Execution.Time.Date}` | Execution date |
 
-> **Note:** Always use `${data['...']}` CEL expression syntax. The older `$action.output.field` syntax passes as a literal string and is not resolved at runtime. See the parent SKILL.md [Variable References](#variable-references) section for full details.
+> **Note:** Always use `${data['...']}` CEL expression syntax. The older `$action.output.field` syntax passes as a literal string and is not resolved at runtime. See [Variable References](../SKILL.md#variable-references) in SKILL.md for full details.
 
 ## Standard Trigger Actions Format
 
