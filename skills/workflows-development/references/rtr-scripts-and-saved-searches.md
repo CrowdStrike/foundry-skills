@@ -4,14 +4,14 @@ Two app artifacts that workflows call as actions: a Real Time Response script th
 
 ## RTR scripts
 
-### Requirements
+### RTR script requirements
 
 - **Subscription:** one or more of Falcon Prevent plus Control & Respond, Falcon Insight XDR, or Falcon Identity Threat Protection, per the Falcon docs page *Real Time Response Scripts*.
 - **Roles:** App Developer or Falcon Administrator, plus Real Time Responder - Administrator. Only RTR Administrators can add custom-script actions to workflows.
 - **Response policy:** the policy must allow app scripts.
 - **Certified apps:** RTR scripts aren't supported in apps published to the CrowdStrike Store. Use them in custom apps.
 
-### Create
+### Create an RTR script
 
 Write the two schemas first. The script below reads a `path` and returns a `found` flag, so the input schema declares `path` and the output schema declares `found`:
 
@@ -103,11 +103,11 @@ Keep scripts small. The docs say RTR generally handles scripts up to about 40 KB
 
 ## Saved searches
 
-### Requirements
+### Saved search requirements
 
 Per the Falcon docs page *Queries*: a Falcon Insight XDR subscription in a CID in US-1, US-2, US-3, EU-1, or SA-1, and the App Developer or Falcon Administrator role. The docs add Falcon for IT and Falcon Forensics subscriptions for some data sources. Check the CID's subscriptions before you promise a user the capability.
 
-### Create
+### Create a saved search
 
 Pass `--query-path`. Without it and without `--no-prompt`, the CLI opens a terminal editor and waits. With `--no-prompt`, the CLI also requires `--repo`, `--params`, `--earliest`, and `--latest`. A saved search shared with workflows (`--wf-expose`) needs an output schema: the CLI's source refuses to share one without it ("saved search must have an output schema to be shared with workflows"), though a create with `-x` still wrote the entry in my test. A search that isn't shared doesn't need one. Write both schemas first:
 
