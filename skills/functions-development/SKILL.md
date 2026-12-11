@@ -168,7 +168,7 @@ Adding `request_schema`/`response_schema` to the manifest by hand and redeployin
 | PATCH support | **No** | Yes |
 | UI Editor support | No | Yes |
 
-Use Go for performance-critical workloads, concurrency, and type safety. Use Python for rapid development, PATCH support, and UI Editor development.
+Default to Python. Use Go only when the user asks for it.
 
 ## Manifest Structure
 
@@ -229,6 +229,16 @@ func main() {
 ```
 
 Key FDK concepts: `fdk.SkipCfg` (no config file), `fdk.NewMux()` (router), `fdk.HandleFnOf[T]` (typed handler), `fdk.RequestOf[T]` (typed request with `.Body`, `.Headers`, `.Queries`, `.Context`, `.URL`, `.Method`, `.AccessToken`, `.TraceID`), `fdk.JSON()` (response body helper).
+
+### Go Build Before Deploy
+
+Deploy doesn't compile Go locally, so a wrong gofalcon method or type only shows up as a failed cloud build. After writing the handler, in the function's folder:
+
+1. `foundry functions create` writes `module helloworld` and `go 1.22` into `go.mod`. Change them to the function's name and `go 1.26`, as the samples use. Keep it two parts: the runtime then builds with the latest 1.26 patch and its security fixes, where `go 1.26.0` pins one. If a dependency needs a newer patch, `go get` rewrites it to three parts; set it back.
+2. `go get github.com/crowdstrike/gofalcon@v0.25.0`, the version the samples use, then `go mod tidy`. Look up gofalcon methods and types in the module cache (`go doc`) rather than writing them from memory.
+3. `go test ./...` compiles the package with any `_test.go` files, then runs them. Fix every build error before deploying; a [handler test](references/testing-patterns.md#go-handler-test) is worth adding for input validation.
+
+Don't commit `go.sum` or the built binary; the samples keep both out of git. If Go isn't installed, say the function hasn't been compiled instead of reporting it done.
 
 ### Go Authentication
 
