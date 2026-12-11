@@ -39,7 +39,7 @@ When you do need to fetch a population, prefer in order:
    - Hosts, Incidents, and other first-party Fusion SOAR actions
 2. **A FalconPy `Alerts` function** — only when no native action covers the need.
    Requires the app to declare the matching OAuth scope (e.g. `alerts:read`) and wire the
-   function into the workflow. See [../../functions-falcon-api/SKILL.md](../../functions-falcon-api/SKILL.md).
+   function into the workflow. The `functions-falcon-api` skill covers writing it.
 
 ## Verified FQL filter (function path)
 
