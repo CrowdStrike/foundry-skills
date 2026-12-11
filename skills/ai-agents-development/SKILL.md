@@ -175,7 +175,7 @@ Valid collection operations — exact casing required:
 
 The generic collection is a scratch collection the platform creates for the agent at runtime. Use it for agent working memory; use a named app collection when the data must outlive the agent or be readable by other capabilities.
 
-Exposing the target artifact on its own side — the collection `--agent-tools-expose` flag and the API-integration `x-cs-operation-config.agent_tools` block — is covered in [references/manifest-schema.md](references/manifest-schema.md#exposing-an-artifact-as-an-agent-tool) (and owned by `collections-development` / `api-integrations`). No other artifact type supports agent-tool exposure, and no `tools` form reaches a function or workflow. To pair an agent with a function, have a workflow call `ai_agents.<name>`, then a function action ([workflow-invocation](references/workflow-invocation.md)).
+Exposing the target artifact on its own side — the collection `--agent-tools-expose` flag and the API-integration `x-cs-operation-config.agent_tools` block — is covered in [references/manifest-schema.md](references/manifest-schema.md#exposing-an-artifact-as-an-agent-tool) (and owned by `collections-development` / `api-integrations`). No other artifact type supports agent-tool exposure, and no `tools` form reaches a function or workflow. No form for another agent has been verified, so don't hand-add `action:<agent ID>`: describe the delegation in the caller's system prompt and tell the user the link is unverified. To pair an agent with a function, have a workflow call `ai_agents.<name>`, then a function action ([workflow-invocation](references/workflow-invocation.md)).
 
 ## Invoking an Agent from Code
 
