@@ -168,7 +168,7 @@ Adding `request_schema`/`response_schema` to the manifest by hand and redeployin
 | PATCH support | **No** | Yes |
 | UI Editor support | No | Yes |
 
-Default to Python. Use Go only when the user asks for it.
+Default to Python: it supports PATCH and the console editor, and most samples use it. Use Go when the user asks for it or the app already has Go functions to extend.
 
 ## Manifest Structure
 
