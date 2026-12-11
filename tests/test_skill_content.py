@@ -775,25 +775,24 @@ class TestSkillLinksStayInPackage:
         assert not offenders, f"links point at missing files: {offenders}"
 
     @staticmethod
-    def _anchors(path):
-        """GitHub-style anchors for every heading in a markdown file, outside code fences.
+    def _headings(path):
+        """(line number, GitHub-style slug) for each heading outside code fences.
 
-        A repeated heading gets GitHub's -1, -2 suffix, and a fence indented in a
-        list item still counts as a fence.
+        A fence indented in a list item still counts as a fence.
         """
-        anchors, seen, in_fence = set(), {}, False
+        in_fence = False
         with open(path) as f:
-            for line in f:
+            for lineno, line in enumerate(f, 1):
                 if line.lstrip().startswith("```"):
                     in_fence = not in_fence
                     continue
                 m = None if in_fence else re.match(r"#{1,6}\s+(.*?)\s*$", line)
                 if m:
-                    slug = re.sub(r"[^\w\- ]", "", m.group(1).lower()).replace(" ", "-")
-                    count = seen.get(slug, 0)
-                    seen[slug] = count + 1
-                    anchors.add(slug if count == 0 else f"{slug}-{count}")
-        return anchors
+                    yield lineno, re.sub(r"[^\w\- ]", "", m.group(1).lower()).replace(" ", "-")
+
+    @classmethod
+    def _anchors(cls, path):
+        return {slug for _, slug in cls._headings(path)}
 
     @classmethod
     def _broken_anchors(cls, skills_dir=os.path.join(_ROOT, "skills")):
@@ -807,19 +806,47 @@ class TestSkillLinksStayInPackage:
                 offenders.append(f"{os.path.relpath(path, skills_dir)}:{lineno} -> {target}")
         return offenders
 
+    @classmethod
+    def _repeated_headings(cls, skills_dir=os.path.join(_ROOT, "skills")):
+        """Headings whose slug repeats in the same file.
+
+        GitHub reaches a repeat only as #slug-1, which shifts when a section is
+        added above it, so each heading in a file must be unique.
+        """
+        offenders = []
+        for root, dirs, files in os.walk(skills_dir):
+            dirs[:] = sorted(d for d in dirs if d not in ("node_modules", "__pycache__"))
+            for name in sorted(files):
+                if not name.endswith(".md"):
+                    continue
+                path = os.path.join(root, name)
+                first = {}
+                for lineno, slug in cls._headings(path):
+                    if slug in first:
+                        offenders.append(
+                            f"{os.path.relpath(path, skills_dir)}:{lineno} repeats #{slug} (line {first[slug]})"
+                        )
+                    else:
+                        first[slug] = lineno
+        return offenders
+
     def test_link_anchors_exist(self):
         offenders = self._broken_anchors()
         assert not offenders, f"links point at missing headings: {offenders}"
 
+    def test_no_repeated_headings(self):
+        offenders = self._repeated_headings()
+        assert not offenders, f"rename repeated headings to say which section they belong to: {offenders}"
+
     def test_anchor_check_reads_headings_not_code(self, tmp_path):
-        """Punctuation is dropped, repeats get -1, and a fenced # line isn't a heading."""
+        """Punctuation is dropped, a fenced # line isn't a heading, and a repeat is flagged."""
         skill = tmp_path / "alpha"
         (skill / "references").mkdir(parents=True)
         (skill / "SKILL.md").write_text(
             "# Alpha\n\n## Keeping the secret: in 1Password\n\n## Notes\n\n## Notes\n\n"
             "- A list item with a fence:\n\n  ```bash\n  # not-a-heading\n  ```\n\n"
             "- A fence opened inside a list item:\n\n  ```bash\n# also-not-a-heading\n  ```\n\n"
-            "[a](#keeping-the-secret-in-1password) [b](#notes) [c](#notes-1) [d](#not-a-heading)"
+            "[a](#keeping-the-secret-in-1password) [b](#notes) [d](#not-a-heading)"
             " [e](#also-not-a-heading)\n"
         )
         (skill / "references" / "page.md").write_text(
@@ -830,6 +857,7 @@ class TestSkillLinksStayInPackage:
             "alpha/SKILL.md:21 -> #also-not-a-heading",
             "alpha/references/page.md:1 -> ../SKILL.md#missing",
         ]
+        assert self._repeated_headings(str(tmp_path)) == ["alpha/SKILL.md:7 repeats #notes (line 5)"]
 
 
 # ── Lessons from a live Next-Gen SIEM app ───────────────────────────────────
