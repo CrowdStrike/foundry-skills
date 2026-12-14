@@ -705,86 +705,159 @@ class TestGetAlertsV2Keyword:
 
 
 class TestSkillLinksStayInPackage:
-    """Every SKILL.md link must resolve inside its own skill directory.
+    """Every link in a skill's markdown must resolve inside its own skill directory.
 
     Assistants other than Claude Code install each skill as its own package,
     and awesome-copilot's valid-refs check rejects links that leave the skill
-    directory (outside-skill-dir). Name a sibling skill in prose instead.
+    directory (outside-skill-dir). That covers references/ as well as SKILL.md,
+    since both ship in the package. Name a sibling skill in prose instead.
     """
 
     _LINK = re.compile(r"\]\(([^)\s]+)\)")
 
-    def test_no_links_outside_skill_dir(self):
-        offenders = []
-        skills_dir = os.path.join(_ROOT, "skills")
+    @classmethod
+    def _links(cls, skills_dir=os.path.join(_ROOT, "skills")):
+        """(skill dir, markdown file, line number, target) for every relative link in a skill."""
         for skill in sorted(os.listdir(skills_dir)):
             skill_dir = os.path.join(skills_dir, skill)
-            path = os.path.join(skill_dir, "SKILL.md")
-            if not os.path.isfile(path):
+            if not os.path.isfile(os.path.join(skill_dir, "SKILL.md")):
                 continue
-            with open(path) as f:
-                for lineno, line in enumerate(f, 1):
-                    for target in self._LINK.findall(line):
-                        if re.match(r"[a-z]+:|#", target):
-                            continue
-                        resolved = os.path.normpath(
-                            os.path.join(skill_dir, target.split("#")[0].split("?")[0])
-                        )
-                        if os.path.commonpath([resolved, skill_dir]) != skill_dir:
-                            offenders.append(f"skills/{skill}/SKILL.md:{lineno} -> {target}")
+            for root, dirs, files in os.walk(skill_dir):
+                dirs[:] = sorted(d for d in dirs if d not in ("node_modules", "__pycache__"))
+                for name in sorted(files):
+                    if not name.endswith(".md"):
+                        continue
+                    path = os.path.join(root, name)
+                    with open(path) as f:
+                        for lineno, line in enumerate(f, 1):
+                            for target in cls._LINK.findall(line):
+                                if not re.match(r"[a-z]+:", target):
+                                    yield skill_dir, path, lineno, target
+
+    @staticmethod
+    def _where(path, lineno, target):
+        return f"{os.path.relpath(path, _ROOT)}:{lineno} -> {target}"
+
+    @classmethod
+    def _outside(cls, skills_dir=os.path.join(_ROOT, "skills")):
+        offenders = []
+        for skill_dir, path, lineno, target in cls._links(skills_dir):
+            file_part = target.split("#")[0].split("?")[0]
+            if not file_part:
+                continue
+            resolved = os.path.normpath(os.path.join(os.path.dirname(path), file_part))
+            if os.path.commonpath([resolved, skill_dir]) != skill_dir:
+                offenders.append(f"{os.path.relpath(path, skills_dir)}:{lineno} -> {target}")
+        return offenders
+
+    def test_no_links_outside_skill_dir(self):
+        offenders = self._outside()
         assert not offenders, f"links leave the skill directory: {offenders}"
+
+    def test_reference_backlink_passes_and_sibling_link_fails(self, tmp_path):
+        """A references/ page may link ../SKILL.md, but not a sibling skill."""
+        for name in ("alpha", "beta"):
+            (tmp_path / name / "references").mkdir(parents=True)
+            (tmp_path / name / "SKILL.md").write_text(f"# {name}\n")
+        (tmp_path / "alpha" / "references" / "page.md").write_text(
+            "See [SKILL.md](../SKILL.md).\nSee [beta](../../beta/SKILL.md).\n"
+        )
+        assert self._outside(str(tmp_path)) == [
+            os.path.join("alpha", "references", "page.md") + ":2 -> ../../beta/SKILL.md"
+        ]
 
     def test_link_targets_exist(self):
         offenders = []
-        skills_dir = os.path.join(_ROOT, "skills")
-        for skill in sorted(os.listdir(skills_dir)):
-            skill_dir = os.path.join(skills_dir, skill)
-            path = os.path.join(skill_dir, "SKILL.md")
-            if not os.path.isfile(path):
-                continue
-            with open(path) as f:
-                for lineno, line in enumerate(f, 1):
-                    for target in self._LINK.findall(line):
-                        if re.match(r"[a-z]+:|#", target):
-                            continue
-                        resolved = os.path.join(skill_dir, target.split("#")[0].split("?")[0])
-                        if not os.path.exists(resolved):
-                            offenders.append(f"skills/{skill}/SKILL.md:{lineno} -> {target}")
+        for _skill_dir, path, lineno, target in self._links():
+            file_part = target.split("#")[0].split("?")[0]
+            if file_part and not os.path.exists(os.path.join(os.path.dirname(path), file_part)):
+                offenders.append(self._where(path, lineno, target))
         assert not offenders, f"links point at missing files: {offenders}"
 
     @staticmethod
-    def _anchors(path):
-        """GitHub-style anchors for every heading in a markdown file."""
-        anchors = set()
+    def _headings(path):
+        """(line number, GitHub-style slug) for each heading outside code fences.
+
+        A fence indented in a list item still counts as a fence.
+        """
         in_fence = False
         with open(path) as f:
-            for line in f:
-                if line.startswith("```"):
+            for lineno, line in enumerate(f, 1):
+                if line.lstrip().startswith("```"):
                     in_fence = not in_fence
+                    continue
                 m = None if in_fence else re.match(r"#{1,6}\s+(.*?)\s*$", line)
                 if m:
-                    slug = re.sub(r"[^\w\- ]", "", m.group(1).lower()).replace(" ", "-")
-                    anchors.add(slug)
-        return anchors
+                    yield lineno, re.sub(r"[^\w\- ]", "", m.group(1).lower()).replace(" ", "-")
+
+    @classmethod
+    def _anchors(cls, path):
+        return {slug for _, slug in cls._headings(path)}
+
+    @classmethod
+    def _broken_anchors(cls, skills_dir=os.path.join(_ROOT, "skills")):
+        offenders = []
+        for _skill_dir, path, lineno, target in cls._links(skills_dir):
+            if "#" not in target:
+                continue
+            file_part, anchor = target.split("#", 1)
+            resolved = os.path.join(os.path.dirname(path), file_part) if file_part else path
+            if os.path.isfile(resolved) and anchor not in cls._anchors(resolved):
+                offenders.append(f"{os.path.relpath(path, skills_dir)}:{lineno} -> {target}")
+        return offenders
+
+    @classmethod
+    def _repeated_headings(cls, skills_dir=os.path.join(_ROOT, "skills")):
+        """Headings whose slug repeats in the same file.
+
+        GitHub reaches a repeat only as #slug-1, which shifts when a section is
+        added above it, so each heading in a file must be unique.
+        """
+        offenders = []
+        for root, dirs, files in os.walk(skills_dir):
+            dirs[:] = sorted(d for d in dirs if d not in ("node_modules", "__pycache__"))
+            for name in sorted(files):
+                if not name.endswith(".md"):
+                    continue
+                path = os.path.join(root, name)
+                first = {}
+                for lineno, slug in cls._headings(path):
+                    if slug in first:
+                        offenders.append(
+                            f"{os.path.relpath(path, skills_dir)}:{lineno} repeats #{slug} (line {first[slug]})"
+                        )
+                    else:
+                        first[slug] = lineno
+        return offenders
 
     def test_link_anchors_exist(self):
-        offenders = []
-        skills_dir = os.path.join(_ROOT, "skills")
-        for skill in sorted(os.listdir(skills_dir)):
-            skill_dir = os.path.join(skills_dir, skill)
-            path = os.path.join(skill_dir, "SKILL.md")
-            if not os.path.isfile(path):
-                continue
-            with open(path) as f:
-                for lineno, line in enumerate(f, 1):
-                    for target in self._LINK.findall(line):
-                        if re.match(r"[a-z]+:", target) or "#" not in target:
-                            continue
-                        file_part, anchor = target.split("#", 1)
-                        resolved = os.path.join(skill_dir, file_part) if file_part else path
-                        if os.path.isfile(resolved) and anchor not in self._anchors(resolved):
-                            offenders.append(f"skills/{skill}/SKILL.md:{lineno} -> {target}")
+        offenders = self._broken_anchors()
         assert not offenders, f"links point at missing headings: {offenders}"
+
+    def test_no_repeated_headings(self):
+        offenders = self._repeated_headings()
+        assert not offenders, f"rename repeated headings to say which section they belong to: {offenders}"
+
+    def test_anchor_check_reads_headings_not_code(self, tmp_path):
+        """Punctuation is dropped, a fenced # line isn't a heading, and a repeat is flagged."""
+        skill = tmp_path / "alpha"
+        (skill / "references").mkdir(parents=True)
+        (skill / "SKILL.md").write_text(
+            "# Alpha\n\n## Keeping the secret: in 1Password\n\n## Notes\n\n## Notes\n\n"
+            "- A list item with a fence:\n\n  ```bash\n  # not-a-heading\n  ```\n\n"
+            "- A fence opened inside a list item:\n\n  ```bash\n# also-not-a-heading\n  ```\n\n"
+            "[a](#keeping-the-secret-in-1password) [b](#notes) [d](#not-a-heading)"
+            " [e](#also-not-a-heading)\n"
+        )
+        (skill / "references" / "page.md").write_text(
+            "[back](../SKILL.md#notes) [gone](../SKILL.md#missing)\n"
+        )
+        assert self._broken_anchors(str(tmp_path)) == [
+            "alpha/SKILL.md:21 -> #not-a-heading",
+            "alpha/SKILL.md:21 -> #also-not-a-heading",
+            "alpha/references/page.md:1 -> ../SKILL.md#missing",
+        ]
+        assert self._repeated_headings(str(tmp_path)) == ["alpha/SKILL.md:7 repeats #notes (line 5)"]
 
 
 # ── Lessons from a live Next-Gen SIEM app ───────────────────────────────────
