@@ -33,6 +33,8 @@ SECRET_ENV = re.compile(
     r"""os\.(?:environ(?:\.get)?\s*[\[(]|[gG]etenv\s*\()\s*["']"""
     r"""(?!FALCON_)[A-Z0-9_]*(?:KEY|TOKEN|SECRET|PASSWORD)[A-Z0-9_]*["']"""
 )
+# A function that talks to a GraphQL endpoint has no API integration to move its credential into.
+GRAPHQL_HINT = re.compile(r"/graphql\b|\bgraphql\s*\(|\bquery\s+\w+\s*[({]", re.I)
 SOURCE_SUFFIX = {"python": ".py", "go": ".go"}
 # A crowdstrike-falconpy requirement with any version specifier after the name (and optional extras).
 FALCONPY_PINNED = re.compile(
@@ -194,12 +196,16 @@ class Audit:
                     rel = f"{rel_dir}/{name}"
                     if not name.endswith(suffix) or self.is_ignored(rel):
                         continue
-                    for lineno, line in enumerate((folder / name).read_text(encoding="utf-8", errors="ignore")
-                                                  .splitlines(), 1):
+                    text = (folder / name).read_text(encoding="utf-8", errors="ignore")
+                    graphql = bool(GRAPHQL_HINT.search(text))
+                    for lineno, line in enumerate(text.splitlines(), 1):
                         if SECRET_ENV.search(line):
+                            fix = ("GraphQL APIs can't use an API integration, so keep it to test and POC tenants "
+                                   "with a least-privilege credential." if graphql else
+                                   "Use an API integration so the platform manages it.")
                             self.add("secret-in-env", "warn", f"{rel}:{lineno}",
                                      "reads a credential from an environment variable, which is visible in app "
-                                     "exports. Use an API integration so the platform manages it.",
+                                     f"exports. {fix}",
                                      "functions-development: Credential Management")
 
             if func.get("language") == "python":
