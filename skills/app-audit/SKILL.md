@@ -38,7 +38,7 @@ It exits `1` when an error-level finding remains. Each finding names the skill a
 | `provision-on-install-false` | info | Fine when deliberate. |
 | `pycache-not-ignored` | warn, fixable | A local `__pycache__/` would deploy. The CLI already skips hidden paths like `.venv/`. |
 | `falconpy-pinned` | warn, fixable | A Python function's `requirements.txt` gives `crowdstrike-falconpy` a version (`==`, `>=`, `~=`, or a range). It should have none, so each build gets the latest SDK. |
-| `secret-in-env` | warn | A function reads a key, token, secret, or password from an environment variable, which is visible in app exports. |
+| `secret-in-env` | warn | A function reads a key, token, secret, or password from an environment variable, which is visible in app exports. When the function calls a GraphQL endpoint, the message drops the API integration advice, since GraphQL APIs can't use one. |
 | `server-url-protocol` | error | An OpenAPI server URL with variables starts with `https://` or `http://`, so the protocol doubles. |
 | `server-variable-default` | warn | A server variable has a `default` but no `enum`, which renders as a one-value dropdown. |
 | `ui-not-built` | error | A page or extension has no `dist/`; deploy never builds the UI. |

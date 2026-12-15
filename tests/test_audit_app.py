@@ -446,6 +446,26 @@ def test_function_action_inside_loop_is_checked(tmp_path):
     assert checks(tmp_path) == ["request-property-undeclared"]
 
 
+def _secret_messages(tmp_path, source):
+    write_app(tmp_path, {"name": "env", "functions": [function("caller", [handler("call_api")])]},
+              {"functions/caller/main.py": source})
+    return [f.message for f in Audit(tmp_path).run() if f.check == "secret-in-env"]
+
+
+def test_graphql_credential_points_to_graphql_guidance(tmp_path):
+    messages = _secret_messages(tmp_path, "import os\nsecret = os.environ.get('WIZ_CLIENT_SECRET')\n"
+                                          "URL = 'https://api.us1.app.wiz.io/graphql'\n")
+    assert len(messages) == 1
+    assert "GraphQL" in messages[0] and "Use an API integration" not in messages[0]
+
+
+def test_rest_credential_still_suggests_api_integration(tmp_path):
+    messages = _secret_messages(tmp_path, "import os\ntoken = os.environ.get('VENDOR_API_TOKEN')\n"
+                                          "requests.get('https://api.example.com/v1/alerts')\n")
+    assert len(messages) == 1
+    assert "Use an API integration" in messages[0] and "GraphQL" not in messages[0]
+
+
 def test_go_credential_from_environment(tmp_path):
     write_app(tmp_path, {"name": "go", "functions": [function("caller", [handler("call_api")], language="go")]},
               {"functions/caller/main.go": 'package main\nvar k = os.Getenv("API_KEY")\n'})
