@@ -902,6 +902,30 @@ class TestFunctionExecutionReference:
         assert re.search(r"fails an assertion.*when it has one, the `exec_id`", content)
         assert re.search(r"fails before an assertion.*without an `exec_id`", content)
 
+    def test_no_prompt_exec_names_the_handler_error(self):
+        """CLI 2.1.3 exec.go: with no prompter, a missing --handler is an error, not an auto-pick."""
+        assert "`--handler is required when running non-interactively`" in self._ref()
+
+    def test_interactive_exec_picks_a_single_handler(self):
+        """Interactively, exec uses the only handler and says which; agents still pass it."""
+        content = self._ref()
+        assert "`Using handler: <name>`" in content
+        assert "a human running a single-handler function can leave `--handler` off" in content
+
+    def test_exec_never_falls_back_to_the_first_function(self):
+        """resolveFunction errors (or prompts) on several functions; it never takes the first one."""
+        content = self._ref()
+        assert "`multiple functions found; specify one with --function: <names>`" in content
+        assert not re.search(r"uses the \*?first\*? function", content)
+
+    def test_test_without_function_runs_every_function(self):
+        """collectTestEntries runs every function's tests.yml when --function is omitted."""
+        assert "without it, `test` runs the `tests.yml` of each function in the manifest" in self._ref()
+
+    def test_skill_exec_example_keeps_handler_with_no_prompt(self):
+        skill = _read_skill("skills/functions-development/SKILL.md")
+        assert "foundry functions exec --handler <handler> '<json>' --no-prompt   # --no-prompt requires --handler" in skill
+
 
 class TestFunctionErrorText:
     """Handlers must pass the Falcon API's error back, not a generic message.
