@@ -128,7 +128,8 @@ foundry functions exec status <exec_id> --no-poll --no-prompt
 ### List Recent Executions
 
 ```bash
-# List recent executions (single-function app: the function is auto-selected)
+# List recent executions (single-function app: the function is auto-selected;
+# with several functions and --no-prompt this fails with "multiple functions found")
 foundry functions exec list --no-prompt
 
 # List for a specific function
@@ -266,7 +267,7 @@ For async (202) handlers, the test command automatically polls for the actual re
 
 When a case fails an assertion, the CLI prints what didn't match and, when it has one, the `exec_id` (e.g. `status code: expected 200, got 400`). Pass that ID to `foundry functions logs <exec_id>` to see what the handler logged on the way there. A case that fails before an assertion (an unknown handler, an invocation error, a polling failure) can be reported without an `exec_id`.
 
-> **Resolve WHICH function to test the same way as `exec`** (see [Execute a Function](#execute-a-function)). `test` runs the `tests.yml` in a function's directory, so it needs to know which function artifact you mean: pass `--function <name>` unless you mean every function: without it, `test` runs the `tests.yml` of each function in the manifest. Get the name from an open file, the prompt, or the manifest. Consult `manifest.yml` for the available functions. Handlers are selected by the `handler:` field on each **group** in `tests.yml` (each group's handler must exist on the target function in the manifest); narrow a run to a single handler group with `--handler <name>`.
+> **Resolve WHICH function to test the same way as `exec`** (see [Execute a Function](#execute-a-function)). `test` runs the `tests.yml` in a function's directory. Pass `--function <name>` to run one function's cases; without it, `test` runs the `tests.yml` of each function in the manifest. Take the name from an open file, the prompt, or `manifest.yml`. Handlers are selected by the `handler:` field on each **group** in `tests.yml` (each group's handler must exist on the target function in the manifest); narrow a run to a single handler group with `--handler <name>`.
 
 ### Writing Integration Test Cases
 

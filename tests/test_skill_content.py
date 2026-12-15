@@ -922,6 +922,14 @@ class TestFunctionExecutionReference:
         """collectTestEntries runs every function's tests.yml when --function is omitted."""
         assert "without it, `test` runs the `tests.yml` of each function in the manifest" in self._ref()
 
+    def test_exec_list_example_says_when_it_fails(self):
+        """exec list shares resolveFunction with exec, so it fails the same way with several functions."""
+        assert re.search(
+            r'with several functions and --no-prompt this fails with "multiple functions found"\)\n'
+            r"foundry functions exec list --no-prompt",
+            self._ref(),
+        )
+
     def test_skill_exec_example_keeps_handler_with_no_prompt(self):
         skill = _read_skill("skills/functions-development/SKILL.md")
         assert "foundry functions exec --handler <handler> '<json>' --no-prompt   # --no-prompt requires --handler" in skill
