@@ -94,7 +94,7 @@ For the full command reference, request-data confirmation workflow, tests.yml sc
 Key commands:
 
 ```bash
-foundry functions exec --handler <handler> '<json>' --no-prompt   # --no-prompt requires --handler; add --function <name> if the app has several
+foundry functions exec --handler <handler> '<json>' --no-prompt   # --no-prompt requires --handler
 foundry functions exec status <exec_id> --no-prompt
 foundry functions logs <exec_id> --no-prompt
 foundry functions test --no-prompt
