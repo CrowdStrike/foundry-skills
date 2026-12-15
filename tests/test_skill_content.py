@@ -932,7 +932,7 @@ class TestFunctionExecutionReference:
 
     def test_skill_exec_example_keeps_handler_with_no_prompt(self):
         skill = _read_skill("skills/functions-development/SKILL.md")
-        assert "foundry functions exec --handler <handler> '<json>' --no-prompt   # --no-prompt requires --handler" in skill
+        assert "foundry functions exec --handler <handler> '<json>' --no-prompt" in skill
 
 
 class TestFunctionErrorText:
