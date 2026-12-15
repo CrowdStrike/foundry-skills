@@ -148,7 +148,7 @@ foundry functions logs <exec_id> --job-id <job_id> --no-prompt
 foundry functions logs <exec_id> --refresh --no-prompt
 ```
 
-Logs are delivered via the Firehose pipeline and typically arrive 5-10 minutes after execution. The CLI shows a spinner during the query and a countdown between poll attempts. Each entry prints as `[timestamp] message`, in the order the API returns them; the CLI doesn't sort them. A Python handler's message is often a JSON record (`level`, `time`, `msg`, `fn_id`, `fn_version`), and entries have been observed newest first. Order them by timestamp before matching log lines to the order the code wrote them.
+Logs are delivered via the Firehose pipeline and typically arrive 5-10 minutes after execution. The CLI shows a spinner during the query and a countdown between poll attempts. Each entry prints as `[timestamp] message`, in the order the API returns them; the CLI doesn't sort them. A Python handler's message is often a JSON record (`level`, `time`, `msg`, `fn_id`, `fn_version`). The bracketed timestamp has one-second resolution, and two records from the same second have printed in either order, so order them by the `time` field inside each record before matching log lines to the order the code wrote them.
 
 ### Debugging Workflow (AI-Assisted)
 
