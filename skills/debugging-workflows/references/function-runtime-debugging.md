@@ -14,7 +14,7 @@ Note the exec_id and status code from the output.
 foundry functions logs <exec_id> --no-prompt
 ```
 
-Logs arrive through the Firehose pipeline some time after the execution. The CLI's help says about 5-10 minutes; waits of 14 to 30 minutes have been observed, so an empty result in the first half hour means "not yet", not "the function logged nothing". The CLI polls automatically with a countdown.
+Logs arrive through the Firehose pipeline some time after the execution. The CLI's help says about 5-10 minutes; waits of 11 to 44 minutes have been observed, so an empty result in the first 45 minutes means "not yet", not "the function logged nothing". The CLI polls automatically with a countdown.
 
 **Step 3: Correlate logs against source**
 
@@ -43,7 +43,7 @@ Read the handler source and compare against log timestamps and error messages.
 | `404` `no workflow artifact found` (or `no app artifacts found of type SYSTEM_WORKFLOW`) when starting or searching workflows | The workflow isn't part of the app (it was built in the Falcon Fusion console). The app can only start its own workflows, by name or by ID | Move the workflow into the app; for a single-CID app, call it as a step of an app workflow (`workflows-development`) |
 | `Timeout` / no logs appear | Function exceeded `max_exec_duration_seconds` | Increase timeout or optimize |
 | Status 202, no result | Async execution | Poll: `foundry functions exec status <exec_id>` |
-| Logs say "available" but empty | Logs not yet in pipeline | Retry with `--refresh` for up to 30 minutes after the execution |
+| Logs say "available" but empty | Logs not yet in pipeline | Retry with `--refresh` for up to 45 minutes after the execution |
 
 **Step 5: Fix, redeploy, verify**
 ```bash

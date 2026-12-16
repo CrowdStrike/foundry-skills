@@ -109,7 +109,7 @@ The positional argument (inline JSON, a file path, `@filename`, or stdin) is the
 
 - **Interactively** (no body and no request flags given), `exec` asks a single yes/no: whether to provide a bundled request file, then prompts for its path. It does not prompt for headers/query/context individually — use the flags or `--request-file` for those.
 
-> **Execute ≠ fetch logs. When asked to run a handler, execute it and return the response body — then stop.** Do NOT automatically fetch logs (no `--logs`, no follow-up `foundry functions logs`) unless the user explicitly asked for them (e.g. "run it and show me the logs"). Logs arrive via Firehose well after the execution (the CLI's help says 5-10 minutes; 14 to 30 have been observed), so auto-fetching adds a long, usually unwanted delay.
+> **Execute ≠ fetch logs. When asked to run a handler, execute it and return the response body — then stop.** Do NOT automatically fetch logs (no `--logs`, no follow-up `foundry functions logs`) unless the user explicitly asked for them (e.g. "run it and show me the logs"). Logs arrive via Firehose well after the execution (the CLI's help says 5-10 minutes; 11 to 44 have been observed), so auto-fetching adds a long, usually unwanted delay.
 >
 > **If the handler returns an error** (non-2xx status, error in the response body, or a stack trace): report the response to the user first, then *offer* to investigate — e.g. "The handler returned a 500. Would you like me to fetch the logs to see what went wrong?" Only run `foundry functions logs <exec_id>` after the user says yes. The exception is when the user's original request already asked you to debug or "figure out why it fails" — that is standing consent to pull logs without re-asking.
 
@@ -148,7 +148,7 @@ foundry functions logs <exec_id> --job-id <job_id> --no-prompt
 foundry functions logs <exec_id> --refresh --no-prompt
 ```
 
-Logs are delivered via the Firehose pipeline. The CLI's help says they take about 5-10 minutes to arrive; waits of 14 to 30 minutes have been observed, so keep retrying for half an hour before concluding the function logged nothing. The CLI shows a spinner during the query and a countdown between poll attempts. Each entry prints as `[timestamp] message`, in the order the API returns them; the CLI doesn't sort them. A Python handler's message is often a JSON record (`level`, `time`, `msg`, `fn_id`, `fn_version`), and entries have been observed newest first. Order them by timestamp before matching log lines to the order the code wrote them.
+Logs are delivered via the Firehose pipeline. The CLI's help says they take about 5-10 minutes to arrive; waits of 11 to 44 minutes have been observed, so keep retrying for 45 minutes before concluding the function logged nothing. The CLI shows a spinner during the query and a countdown between poll attempts. Each entry prints as `[timestamp] message`, in the order the API returns them; the CLI doesn't sort them. A Python handler's message is often a JSON record (`level`, `time`, `msg`, `fn_id`, `fn_version`), and entries have been observed newest first. Order them by timestamp before matching log lines to the order the code wrote them.
 
 ### Debugging Workflow (AI-Assisted)
 
