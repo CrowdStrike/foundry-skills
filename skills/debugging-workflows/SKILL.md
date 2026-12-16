@@ -51,7 +51,7 @@ Function execution fails
 ├── "authorization failed"       → Confirm the CLI profile's API client has Apps read + write; if it does, it's a platform permission problem: report the trace ID, don't edit scopes
 ├── "artifact is not deployed"   → Deploy first: foundry apps deploy --no-prompt
 ├── 404 "no app artifacts found of type FAAS_FUNCTION" right after a deploy → Pin the deployment: add --version <the version deploy printed>, e.g. --version v0.0.4-pre-release
-├── No logs available            → Wait 5-10 min, then: foundry functions logs <exec_id> --refresh
+├── No logs available            → Logs can take up to 30 min to arrive (the CLI help says 5-10); retry: foundry functions logs <exec_id> --refresh
 │   └── Still "Log query failed"   → Temporarily return the diagnostic values in the handler's response body, deploy a pre-release (don't release it), exec once, then remove them and deploy again so the latest deployment matches the code
 ├── UI page: repeated 404s on /api2/faas-gateway/entities/execution/v1 in the browser console → foundry-js polling for the cloud-function result before it is ready; non-fatal if the data still loads, not a failure
 └── Unexpected response          → Read logs + source, correlate timestamps against handler code

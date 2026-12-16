@@ -891,6 +891,13 @@ class TestFunctionExecutionReference:
         assert re.search(r"Ignoring a file that already shipped doesn't remove it", content)
         assert re.search(r"rotate them, move the file out of the app directory", content)
 
+    def test_logs_can_take_half_an_hour(self):
+        """Logs for one execution arrived 14 to 30 minutes later on five runs; the CLI's help says 5-10."""
+        content = self._ref()
+        assert "typically arrive 5-10 minutes" not in content
+        assert "14 to 30 minutes have been observed" in content
+        assert "keep retrying for half an hour" in content
+
     def test_logs_are_ordered_by_timestamp_not_reversed(self):
         content = self._ref()
         assert re.search(r"the CLI doesn't sort them", content)
