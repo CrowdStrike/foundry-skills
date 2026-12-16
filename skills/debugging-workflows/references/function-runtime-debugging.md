@@ -11,10 +11,10 @@ Note the exec_id and status code from the output.
 
 **Step 2: Retrieve logs if not already displayed**
 ```bash
-foundry functions logs <exec_id> --no-prompt
+foundry functions logs <exec_id> --refresh --no-prompt
 ```
 
-Logs arrive through the Firehose pipeline some time after the execution. The CLI's help says about 5-10 minutes; 2 to 3 minutes has been observed. An empty result sticks: after one "No log entries found", the same command without `--refresh` kept returning it for more than ten minutes after the logs were available, while `--refresh` returned them at once. So always retry with `--refresh`, and read an empty result without it as "not checked", not "the function logged nothing". The CLI polls automatically with a countdown.
+Logs arrive through the Firehose pipeline some time after the execution. The CLI's help says about 5-10 minutes; 2 to 3 minutes has been observed. An empty result sticks: after one "No log entries found", the same command without `--refresh` kept returning it for more than ten minutes after the logs were available, while `--refresh` returned them at once. So pass `--refresh` every time: it costs one new query (about 12 seconds), and an empty result without it means "not checked", not "the function logged nothing". The CLI polls automatically with a countdown.
 
 **Step 3: Correlate logs against source**
 

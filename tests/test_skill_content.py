@@ -894,8 +894,9 @@ class TestFunctionExecutionReference:
     def test_empty_logs_are_retried_with_refresh(self):
         """A plain retry repeated "No log entries found" for minutes after --refresh returned the logs."""
         content = self._ref()
-        assert "retry with `--refresh`" in content
+        assert "Pass `--refresh` on every call" in content
         assert "doesn't mean the function logged nothing" in content
+        assert "foundry functions logs <exec_id> --no-prompt" not in content
         assert "45 minutes" not in content
 
     def test_logs_are_ordered_by_timestamp_not_reversed(self):

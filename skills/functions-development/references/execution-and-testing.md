@@ -138,17 +138,14 @@ foundry functions exec list --function my-fn --no-prompt
 ### Retrieve Execution Logs
 
 ```bash
-# Retrieve logs for a specific execution
-foundry functions logs <exec_id> --no-prompt
+# Retrieve logs for a specific execution. Always pass --refresh: without it the CLI repeats an earlier empty result
+foundry functions logs <exec_id> --refresh --no-prompt
 
 # Resume polling a previous log query job
 foundry functions logs <exec_id> --job-id <job_id> --no-prompt
-
-# Retry after an empty result (without --refresh the CLI repeats the earlier answer)
-foundry functions logs <exec_id> --refresh --no-prompt
 ```
 
-Logs are delivered via the Firehose pipeline. The CLI's help says they take about 5-10 minutes to arrive; 2 to 3 minutes has been observed. After an empty result, retry with `--refresh`: without it the CLI kept returning "No log entries found" for more than ten minutes after the logs were available, so an empty result from a plain retry doesn't mean the function logged nothing. The CLI shows a spinner during the query and a countdown between poll attempts. Each entry prints as `[timestamp] message`, in the order the API returns them; the CLI doesn't sort them. A Python handler's message is often a JSON record (`level`, `time`, `msg`, `fn_id`, `fn_version`), and entries have been observed newest first. Order them by timestamp before matching log lines to the order the code wrote them.
+Logs are delivered via the Firehose pipeline. The CLI's help says they take about 5-10 minutes to arrive; 2 to 3 minutes has been observed. Pass `--refresh` on every call. Without it, once a query has returned "No log entries found" the CLI kept returning that for more than twenty minutes after the logs were available, so an empty result from a plain call doesn't mean the function logged nothing. `--refresh` runs a new query each time, which took about 12 seconds; a call without it that reuses a finished result took under a second. The CLI shows a spinner during the query and a countdown between poll attempts. Each entry prints as `[timestamp] message`, in the order the API returns them; the CLI doesn't sort them. A Python handler's message is often a JSON record (`level`, `time`, `msg`, `fn_id`, `fn_version`), and entries have been observed newest first. Order them by timestamp before matching log lines to the order the code wrote them.
 
 ### Debugging Workflow (AI-Assisted)
 
