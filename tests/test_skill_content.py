@@ -905,6 +905,24 @@ class TestFunctionExecutionReference:
         assert "For a past execution you've already checked, leave `--refresh` off" in content
         assert "# Logs for a past execution already checked: leave --refresh off" in content
 
+    def test_partial_log_results_are_retried_with_refresh(self):
+        """One --refresh call returned one of two log lines; the other arrived on a later call."""
+        for path in (self.REF, "skills/debugging-workflows/references/function-runtime-debugging.md"):
+            content = _read_skill(path)
+            assert re.search(r"missing.{0,80}run it again with `--refresh`", content), path
+
+    def test_offered_log_fetch_after_an_error_uses_refresh(self):
+        """The fetch after a handler error targets a recent execution, so it must ask the server to look again."""
+        content = self._ref()
+        assert "Only run `foundry functions logs <exec_id> --refresh` after the user says yes" in content
+
+    def test_stale_empty_result_duration_matches_across_references(self):
+        """Both references describe the same 24-minute run, so they must give the same bound."""
+        debug = _read_skill("skills/debugging-workflows/references/function-runtime-debugging.md")
+        assert "more than twenty minutes after the logs were available" in self._ref()
+        assert "more than twenty minutes after the logs were available" in debug
+        assert "more than ten minutes after the logs" not in debug
+
     def test_logs_are_ordered_by_timestamp_not_reversed(self):
         content = self._ref()
         assert re.search(r"the CLI doesn't sort them", content)

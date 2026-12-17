@@ -14,7 +14,7 @@ Note the exec_id and status code from the output.
 foundry functions logs <exec_id> --refresh --no-prompt
 ```
 
-Logs arrive through the Firehose pipeline some time after the execution. The CLI's help says about 5-10 minutes; 2 to 3 minutes has been observed. The server stores each execution's log result and can't tell "no logs" from "not arrived yet", so after one "No log entries found", the same command without `--refresh` kept returning it for more than ten minutes after the logs were available, while `--refresh` returned them at once. Pass `--refresh` while waiting on a recent execution, and keep retrying for up to 10 minutes before concluding it logged nothing. Leave it off to reread a past execution you've already checked, which reuses the stored result instead of running another query. The CLI polls automatically with a countdown.
+Logs arrive through the Firehose pipeline some time after the execution. The CLI's help says about 5-10 minutes; 2 to 3 minutes has been observed. The server stores each execution's log result and can't tell "no logs" from "not arrived yet", so after one "No log entries found", the same command without `--refresh` kept returning it for more than twenty minutes after the logs were available, while `--refresh` returned them at once. Pass `--refresh` while waiting on a recent execution, and keep retrying for up to 10 minutes before concluding it logged nothing. A result can also be missing lines that arrive later, so if a line you expect isn't there, run it again with `--refresh`. Leave it off to reread a past execution you've already checked, which reuses the stored result instead of running another query. The CLI polls automatically with a countdown.
 
 **Step 3: Correlate logs against source**
 
