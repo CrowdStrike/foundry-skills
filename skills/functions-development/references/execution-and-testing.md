@@ -138,14 +138,17 @@ foundry functions exec list --function my-fn --no-prompt
 ### Retrieve Execution Logs
 
 ```bash
-# Retrieve logs for a specific execution. Always pass --refresh: without it the CLI repeats an earlier empty result
+# Logs for a recent execution you're waiting on: --refresh asks the server to look again
 foundry functions logs <exec_id> --refresh --no-prompt
+
+# Logs for a past execution already checked: leave --refresh off to reuse the stored result
+foundry functions logs <exec_id> --no-prompt
 
 # Resume polling a previous log query job
 foundry functions logs <exec_id> --job-id <job_id> --no-prompt
 ```
 
-Logs are delivered via the Firehose pipeline. The CLI's help says they take about 5-10 minutes to arrive; 2 to 3 minutes has been observed. Pass `--refresh` on every call. Without it, once a query has returned "No log entries found" the CLI kept returning that for more than twenty minutes after the logs were available, so an empty result from a plain call doesn't mean the function logged nothing. `--refresh` runs a new query each time, which took about 12 seconds; a call without it that reuses a finished result took under a second. The CLI shows a spinner during the query and a countdown between poll attempts. Each entry prints as `[timestamp] message`, in the order the API returns them; the CLI doesn't sort them. A Python handler's message is often a JSON record (`level`, `time`, `msg`, `fn_id`, `fn_version`). The bracketed timestamp has one-second resolution, and two records from the same second have printed in either order, so order them by the `time` field inside each record before matching log lines to the order the code wrote them.
+Logs are delivered via the Firehose pipeline. The CLI's help says they take about 5-10 minutes to arrive; 2 to 3 minutes has been observed. The server stores each execution's log result and can't tell an execution with no logs from one whose logs haven't arrived, so once a query returns "No log entries found", a call without `--refresh` returns that stored result again. It did so for more than twenty minutes after the logs were available. Pass `--refresh` while you're waiting for an active or recent execution's logs: it tells the server to look again, and took about 12 seconds per call. One call polls for up to 5 minutes; keep retrying with `--refresh` for up to 10 minutes, since the query sometimes takes a while to start, and only then conclude the function logged nothing. For a past execution you've already checked, leave `--refresh` off: the stored result comes back in under a second without another query. The CLI shows a spinner during the query and a countdown between poll attempts. Each entry prints as `[timestamp] message`, in the order the API returns them; the CLI doesn't sort them. A Python handler's message is often a JSON record (`level`, `time`, `msg`, `fn_id`, `fn_version`). The bracketed timestamp has one-second resolution, and two records from the same second have printed in either order, so order them by the `time` field inside each record before matching log lines to the order the code wrote them.
 
 ### Debugging Workflow (AI-Assisted)
 

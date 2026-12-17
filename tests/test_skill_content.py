@@ -891,13 +891,19 @@ class TestFunctionExecutionReference:
         assert re.search(r"Ignoring a file that already shipped doesn't remove it", content)
         assert re.search(r"rotate them, move the file out of the app directory", content)
 
-    def test_empty_logs_are_retried_with_refresh(self):
-        """A plain retry repeated "No log entries found" for minutes after --refresh returned the logs."""
+    def test_recent_execution_logs_are_retried_with_refresh(self):
+        """A plain retry repeated the stored "No log entries found" for minutes after --refresh returned the logs."""
         content = self._ref()
-        assert "Pass `--refresh` on every call" in content
-        assert "doesn't mean the function logged nothing" in content
-        assert "foundry functions logs <exec_id> --no-prompt" not in content
+        assert "Pass `--refresh` while you're waiting for an active or recent execution's logs" in content
+        assert "keep retrying with `--refresh` for up to 10 minutes" in content
         assert "45 minutes" not in content
+
+    def test_past_execution_logs_skip_refresh(self):
+        """Without --refresh the server returns the stored result, the cheap way to reread a checked execution."""
+        content = self._ref()
+        assert "Pass `--refresh` on every call" not in content
+        assert "For a past execution you've already checked, leave `--refresh` off" in content
+        assert "# Logs for a past execution already checked: leave --refresh off" in content
 
     def test_logs_are_ordered_by_timestamp_not_reversed(self):
         content = self._ref()
