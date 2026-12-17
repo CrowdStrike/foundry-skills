@@ -902,8 +902,16 @@ class TestFunctionExecutionReference:
     def test_logs_are_ordered_by_timestamp_not_reversed(self):
         content = self._ref()
         assert re.search(r"the CLI doesn't sort them", content)
-        assert "Order them by timestamp" in content
+        assert "Order them by timestamp" not in content
+        assert "order them by the `time` field inside each record" in content
         assert "reverse them" not in content
+
+    def test_logs_order_is_not_claimed_to_be_newest_first(self):
+        """Two records from one second printed oldest first on one run and newest first on another."""
+        content = self._ref()
+        assert "observed newest first" not in content
+        assert "printed in either order" in content
+        assert "one-second resolution" in content
 
     def test_exec_id_is_printed_only_for_assertion_failures(self):
         content = self._ref()
