@@ -891,11 +891,51 @@ class TestFunctionExecutionReference:
         assert re.search(r"Ignoring a file that already shipped doesn't remove it", content)
         assert re.search(r"rotate them, move the file out of the app directory", content)
 
+    def test_recent_execution_logs_are_retried_with_refresh(self):
+        """A plain retry repeated the stored "No log entries found" for minutes after --refresh returned the logs."""
+        content = self._ref()
+        assert "Pass `--refresh` while you're waiting for an active or recent execution's logs" in content
+        assert "keep retrying with `--refresh` for up to 10 minutes" in content
+        assert "45 minutes" not in content
+
+    def test_past_execution_logs_skip_refresh(self):
+        """Without --refresh the server returns the stored result, the cheap way to reread a checked execution."""
+        content = self._ref()
+        assert "Pass `--refresh` on every call" not in content
+        assert "For a past execution you've already checked, leave `--refresh` off" in content
+        assert "# Logs for a past execution already checked: leave --refresh off" in content
+
+    def test_partial_log_results_are_retried_with_refresh(self):
+        """One --refresh call returned one of two log lines; the other arrived on a later call."""
+        for path in (self.REF, "skills/debugging-workflows/references/function-runtime-debugging.md"):
+            content = _read_skill(path)
+            assert re.search(r"missing.{0,80}run it again with `--refresh`", content), path
+
+    def test_offered_log_fetch_after_an_error_uses_refresh(self):
+        """The fetch after a handler error targets a recent execution, so it must ask the server to look again."""
+        content = self._ref()
+        assert "Only run `foundry functions logs <exec_id> --refresh` after the user says yes" in content
+
+    def test_stale_empty_result_duration_matches_across_references(self):
+        """Both references describe the same 24-minute run, so they must give the same bound."""
+        debug = _read_skill("skills/debugging-workflows/references/function-runtime-debugging.md")
+        assert "more than twenty minutes after the logs were available" in self._ref()
+        assert "more than twenty minutes after the logs were available" in debug
+        assert "more than ten minutes after the logs" not in debug
+
     def test_logs_are_ordered_by_timestamp_not_reversed(self):
         content = self._ref()
         assert re.search(r"the CLI doesn't sort them", content)
-        assert "Order them by timestamp" in content
+        assert "Order them by timestamp" not in content
+        assert "order them by the `time` field inside each record" in content
         assert "reverse them" not in content
+
+    def test_logs_order_is_not_claimed_to_be_newest_first(self):
+        """Two records from one second printed oldest first on one run and newest first on another."""
+        content = self._ref()
+        assert "observed newest first" not in content
+        assert "printed in either order" in content
+        assert "one-second resolution" in content
 
     def test_exec_id_is_printed_only_for_assertion_failures(self):
         content = self._ref()

@@ -11,10 +11,10 @@ Note the exec_id and status code from the output.
 
 **Step 2: Retrieve logs if not already displayed**
 ```bash
-foundry functions logs <exec_id> --no-prompt
+foundry functions logs <exec_id> --refresh --no-prompt
 ```
 
-Logs arrive 5-10 minutes after execution via the Firehose pipeline. The CLI polls automatically with a countdown.
+Logs arrive through the Firehose pipeline some time after the execution. The CLI's help says about 5-10 minutes; 2 to 3 minutes has been observed. The server stores each execution's log result and can't tell "no logs" from "not arrived yet", so after one "No log entries found", the same command without `--refresh` kept returning it for more than twenty minutes after the logs were available, while `--refresh` returned them at once. Pass `--refresh` while waiting on a recent execution, and keep retrying for up to 10 minutes before concluding it logged nothing. A result can also be missing lines that arrive later, so if a line you expect isn't there, run it again with `--refresh`. Leave it off to reread a past execution you've already checked, which reuses the stored result instead of running another query. The CLI polls automatically with a countdown.
 
 **Step 3: Correlate logs against source**
 
@@ -43,7 +43,7 @@ Read the handler source and compare against log timestamps and error messages.
 | `404` `no workflow artifact found` (or `no app artifacts found of type SYSTEM_WORKFLOW`) when starting or searching workflows | The workflow isn't part of the app (it was built in the Falcon Fusion console). The app can only start its own workflows, by name or by ID | Move the workflow into the app; for a single-CID app, call it as a step of an app workflow (`workflows-development`) |
 | `Timeout` / no logs appear | Function exceeded `max_exec_duration_seconds` | Increase timeout or optimize |
 | Status 202, no result | Async execution | Poll: `foundry functions exec status <exec_id>` |
-| Logs say "available" but empty | Logs not yet in pipeline | Wait 5-10 min or use `--refresh` |
+| Logs say "available" but empty | Logs not yet in pipeline | Retry with `--refresh` for up to 10 minutes; a retry without it repeats the stored empty result |
 
 **Step 5: Fix, redeploy, verify**
 ```bash

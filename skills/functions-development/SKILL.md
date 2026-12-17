@@ -96,7 +96,7 @@ Key commands:
 ```bash
 foundry functions exec --handler <handler> '<json>' --no-prompt   # --no-prompt requires --handler
 foundry functions exec status <exec_id> --no-prompt
-foundry functions logs <exec_id> --no-prompt
+foundry functions logs <exec_id> --refresh --no-prompt
 foundry functions test --no-prompt
 ```
 
