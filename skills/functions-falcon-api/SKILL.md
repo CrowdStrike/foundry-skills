@@ -34,6 +34,7 @@ For exposing external APIs to Foundry via OpenAPI specs, see **api-integrations*
 | Topic | Reference |
 |-------|-----------|
 | Retry, worker threads, shared-CID listing, Workflows API as the app, enrichment | [references/advanced-patterns.md](references/advanced-patterns.md) |
+| Case notes (comments), updating cases without overwrites | [references/case-management.md](references/case-management.md) |
 
 ## Python: Zero-Argument Authentication
 
@@ -296,7 +297,7 @@ auth:
 
 ### Reference
 
-- [Exporting Falcon Next-Gen SIEM Query Results to CSV with Falcon Foundry](https://www.crowdstrike.com/tech-hub/ng-siem/exporting-falcon-next-gen-siem-query-results-to-csv-with-falcon-foundry/) — background on async LogScale querying from Foundry, plus CSV export. The post uses `FoundryLogScale` with `mode="async"`; use the `NGSIEM` pattern above, which is verified end-to-end in a deployed app.
+- [Exporting Falcon Next-Gen SIEM Query Results to CSV with Falcon Foundry](https://www.crowdstrike.com/tech-hub/ng-siem/exporting-falcon-next-gen-siem-query-results-to-csv-with-falcon-foundry/) — background on async LogScale queries and CSV export. The post uses `FoundryLogScale` with `mode="async"`; use the `NGSIEM` pattern above, verified in a deployed app.
 
 ## Falcon Next-Gen SIEM Content APIs
 
@@ -394,7 +395,7 @@ Each row is verified against a sample app's manifest, a live CID, or the API swa
 | `FirewallManagement` | `create_rule_group`, `query_events`, `get_events` | `firewall-management:read`, `firewall-management:write` | foundry-sample-category-blocking |
 | `HostGroup` | `query_host_groups`, `get_host_groups` | `host-group:read`, `host-group:write` | foundry-sample-category-blocking |
 | `Agents`, `Spans`, `AgentInvocation`, `AgentVersions`, `Models` | AgentWorks | `charlotte-ai-agent-definition:read`, `:write` | Endpoints verified on EU-1 |
-| `CaseManagement` | `query_case_ids`, `get_cases` / `update_case_fields` | `cases:read` / `cases:write` | API swagger |
+| `CaseManagement` | [case-management](references/case-management.md) | `cases:read` / `cases:write` | Live CID |
 | `RealTimeResponse` | `batch_init_sessions`, `batch_command` / `batch_active_responder_command` (incl. `runscript`) | `real-time-response:read` / `:write` | API swagger |
 | `RealTimeResponseAdmin` | `batch_admin_command` (`put`, `run`) | `real-time-response-admin:write` | API swagger |
 
@@ -421,7 +422,7 @@ If you're using a FalconPy method not in this table:
 
 ## Falcon Severity Values
 
-Alerts carry `severity` as an integer from 1 to 100 (100 is most severe) and `severity_name` as its label, for example `30` / `"Low"` and `70` / `"High"`. Filter on `severity_name:'High'` or a numeric threshold such as `severity:>=70`; a low threshold like `severity:>=3` matches almost every alert. The `max_severity` / `max_severity_displayname` fields belong to the deprecated Detects API. When passing severity to an external system (Jira, ServiceNow, email), map `severity_name` to its expected values instead of passing the raw number through.
+Alerts carry `severity` as an integer from 1 to 100 (100 is most severe) and `severity_name` as its label, such as `30` / `"Low"` and `70` / `"High"`. Filter on `severity_name:'High'` or `severity:>=70`; a low threshold like `severity:>=3` matches almost every alert. `max_severity` / `max_severity_displayname` belong to the deprecated Detects API. For an external system (Jira, ServiceNow, email), map `severity_name` to its values instead of passing the raw number.
 
 ## Common Pitfalls
 
