@@ -1,0 +1,80 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "type": "object",
+  "properties": {
+    "aggregate_id": { "type": "string" },
+    "cid": { "type": "string" },
+    "composite_id": { "type": "string" },
+    "crawled_timestamp": { "type": "string", "format": "date-time" },
+    "created_timestamp": { "type": "string", "format": "date-time" },
+    "display_name": { "type": "string" },
+    "falcon_host_link": { "type": "string", "format": "uri" },
+    "id": { "type": "string" },
+    "is_closed": { "type": "boolean" },
+    "lead_id": { "type": "string" },
+    "lead_type": { "type": "string" },
+    "mitre_attack": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "pattern_id": { "type": "integer" },
+          "tactic_id": { "type": "string" },
+          "technique_id": { "type": "string" },
+          "tactic": { "type": "string" },
+          "technique": { "type": "string" }
+        }
+      }
+    },
+    "name": { "type": "string" },
+    "pattern_id": { "type": "integer" },
+    "poly_id": { "type": "string" },
+    "product": { "type": "string" },
+    "score": { "type": "integer" },
+    "seconds_to_resolved": { "type": "integer" },
+    "seconds_to_triaged": { "type": "integer" },
+    "show_in_ui": { "type": "boolean" },
+    "signal_end_timestamp": { "type": "string", "format": "date-time" },
+    "signal_start_timestamp": { "type": "string", "format": "date-time" },
+    "signal_updated_timestamp": { "type": "string", "format": "date-time" },
+    "source_products": {
+      "type": "array",
+      "items": { "type": "string" }
+    },
+    "source_vendors": {
+      "type": "array",
+      "items": { "type": "string" }
+    },
+    "status": { "type": "string" },
+    "tags": {
+      "type": "array",
+      "items": { "type": "string" }
+    },
+    "threatgraph_indicators": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "description": { "type": "string" },
+          "display_name": { "type": "string" },
+          "host_id": { "type": "string" },
+          "hostname": { "type": "string" },
+          "indicator_id": { "type": "string" },
+          "indicator_type": { "type": "string" },
+          "pattern_disposition": { "type": "integer" },
+          "pattern_id": { "type": "integer" },
+          "process_id": { "type": "string" },
+          "severity": { "type": "integer" },
+          "signal_association_timestamp": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "template_instance_id": { "type": "integer" }
+        }
+      }
+    },
+    "timestamp": { "type": "string", "format": "date-time" },
+    "type": { "type": "string" },
+    "updated_timestamp": { "type": "string", "format": "date-time" }
+  }
+}

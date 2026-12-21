@@ -1,0 +1,217 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "type": "object",
+  "properties": {
+    "id": { "type": "string" },
+    "cid": { "type": "string" },
+    "version": { "type": "integer" },
+    "consistency": {
+      "type": "object",
+      "properties": {
+        "consistent": { "type": "boolean" },
+        "version": { "type": "integer" }
+      }
+    },
+    "created_timestamp": { "type": "string", "format": "date-time" },
+    "created_by": {
+      "type": "object",
+      "properties": {
+        "uuid": { "type": "string" },
+        "email": { "type": "string", "format": "email" },
+        "full_name": { "type": "string" }
+      }
+    },
+    "updated_timestamp": { "type": "string", "format": "date-time" },
+    "last_updated_by": {
+      "type": "object",
+      "properties": {
+        "uuid": { "type": "string" },
+        "email": { "type": "string", "format": "email" },
+        "full_name": { "type": "string" }
+      }
+    },
+    "start_timestamp": { "type": ["string", "null"], "format": "date-time" },
+    "end_timestamp": { "type": ["string", "null"], "format": "date-time" },
+    "name": { "type": "string" },
+    "description": { "type": "string" },
+    "severity_info": {
+      "type": "object",
+      "properties": {
+        "level": { "type": "string" }
+      }
+    },
+    "severity": { "type": "integer" },
+    "status": { "type": "string" },
+    "assigned_to": {
+      "type": "object",
+      "properties": {
+        "uuid": { "type": "string" },
+        "email": { "type": "string", "format": "email" },
+        "full_name": { "type": "string" }
+      }
+    },
+    "template": {
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "version": { "type": "integer" },
+        "snapshot_id": { "type": "string" },
+        "name": { "type": "string" }
+      }
+    },
+    "sla": {
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "snapshot_id": { "type": "string" },
+        "timers": {
+          "type": "object",
+          "properties": {
+            "acknowledgement": { "type": "object" },
+            "resolution": { "type": "object" }
+          }
+        },
+        "name": { "type": "string" },
+        "active_timer_status": { "type": "string" },
+        "active_timer_time_due": { "type": "integer" }
+      }
+    },
+    "fields": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "string" },
+          "snapshot_id": { "type": "string" },
+          "name": { "type": "string" },
+          "required": { "type": "boolean" },
+          "display_order": { "type": "integer" }
+        }
+      }
+    },
+    "workflows": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "string" },
+          "snapshot_id": { "type": "string" },
+          "execution_id": { "type": "string" },
+          "status": { "type": "string" },
+          "display_order": { "type": "integer" }
+        }
+      }
+    },
+    "tags": {
+      "type": "array",
+      "items": { "type": "string" }
+    },
+    "evidence": {
+      "type": "object",
+      "properties": {
+        "events": {
+          "type": "object",
+          "properties": {
+            "records": { "type": "array" }
+          }
+        },
+        "alerts": {
+          "type": "object",
+          "properties": {
+            "records": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "selector": {
+                    "type": "object",
+                    "properties": {
+                      "id": { "type": "string" }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "leads": {
+          "type": "object",
+          "properties": {
+            "records": { "type": "array" }
+          }
+        }
+      }
+    },
+    "analysis_results": {
+      "type": "object",
+      "properties": {
+        "data_domains": {
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "events": {
+          "type": "object",
+          "properties": {
+            "records": { "type": "array" }
+          }
+        },
+        "alerts": {
+          "type": "object",
+          "properties": {
+            "records": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "id": { "type": "string" }
+                }
+              }
+            }
+          }
+        },
+        "leads": {
+          "type": "object",
+          "properties": {
+            "records": { "type": "array" }
+          }
+        },
+        "hosts": {
+          "type": "object",
+          "properties": {
+            "records": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "aid": { "type": "string" },
+                  "hostname": { "type": "string" },
+                  "agent_ip": { "type": ["string", "null"] },
+                  "local_ip": { "type": ["string", "null"] },
+                  "cloud_instance_id": { "type": ["string", "null"] }
+                }
+              }
+            }
+          }
+        },
+        "users": {
+          "type": "object",
+          "properties": {
+            "records": { "type": "array" }
+          }
+        },
+        "files": {
+          "type": "object",
+          "properties": {
+            "records": { "type": "array" }
+          }
+        },
+        "cloud_assets": {
+          "type": "object",
+          "properties": {
+            "records": { "type": "array" }
+          }
+        }
+      }
+    }
+  }
+}

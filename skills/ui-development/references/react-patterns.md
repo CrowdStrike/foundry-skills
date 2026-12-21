@@ -207,7 +207,7 @@ Each `falcon.api` namespace needs its scope in `manifest.yml` (`alerts:read` her
 
 ## Extension Component with Console Context
 
-An extension reads its socket's context from `falcon.data` and hears about changes through `falcon.events.on('data', …)`. On `activity.detections.details` the selected detection arrives as `detectionId` (the pattern from [foundry-sample-mitre](https://github.com/CrowdStrike/foundry-sample-mitre) and [foundry-sample-detection-translation](https://github.com/CrowdStrike/foundry-sample-detection-translation)):
+An extension reads its socket's context from `falcon.data` and hears about changes through `falcon.events.on('data', …)`. On `activity.detections.details` the selected detection arrives as `detectionId` (the pattern from [foundry-sample-mitre](https://github.com/CrowdStrike/foundry-sample-mitre) and [foundry-sample-detection-translation](https://github.com/CrowdStrike/foundry-sample-detection-translation)). The full record is also in `falcon.data.detection`, so read fields from it when you don't need fresher data than the console has. [socket-context.md](socket-context.md) lists each socket's key and schema. This example fetches by ID:
 
 ```tsx
 import { useEffect, useState } from 'react';
