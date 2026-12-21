@@ -195,6 +195,8 @@ Run `foundry ui extensions list-sockets` to get the current list of available so
 | Automated leads details | `automated-leads.leads.details` | Next-Gen SIEM › Automated leads |
 | Workflow execution details | `workflows.executions.execution.details` | Fusion SOAR › Workflows › open an execution |
 
+Each socket passes its record in `falcon.data` under a different key: `detection`, `case`, or `execution`, or at the top level for hosts and leads. [references/socket-context.md](references/socket-context.md) gives each socket's key and links its JSON schema. Read it before you write code that reads `falcon.data`.
+
 ## Common Pitfalls
 
 > **Note:** The first four pitfalls below, about the UI subdirectory, `npm install`, manifest paths, and `vite.config.js`, apply to the React template only. Vanilla JS extensions have no build step — deploy the raw `src/` files directly.
@@ -226,6 +228,7 @@ Run `foundry ui extensions list-sockets` to get the current list of available so
 | React component examples | [references/react-patterns.md](references/react-patterns.md) |
 | Vue component examples | [references/vue-patterns.md](references/vue-patterns.md) |
 | Foundry-JS: workflows, LogScale, cloud functions, collections CRUD | [references/foundry-js.md](references/foundry-js.md) |
+| Socket context in `falcon.data`, per-socket JSON schemas | [references/socket-context.md](references/socket-context.md) |
 | Sandbox restrictions (storage, modals), long-running page loops | [references/sandboxed-iframe.md](references/sandboxed-iframe.md) |
 | Framework selection, console messaging, native dashboards, `set-homepage`, Extension Builder, CSP, dev server coordination | [references/advanced-patterns.md](references/advanced-patterns.md) |
 

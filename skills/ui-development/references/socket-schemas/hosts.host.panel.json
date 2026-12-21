@@ -1,0 +1,94 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "type": "object",
+  "properties": {
+    "device_id": { "type": "string" },
+    "agent_load_flags": { "type": "string" },
+    "agent_local_time": { "type": "string", "format": "date-time" },
+    "agent_version": { "type": "string" },
+    "bios_manufacturer": { "type": "string" },
+    "bios_version": { "type": "string" },
+    "build_number": { "type": "string" },
+    "config_id_base": { "type": "string" },
+    "config_id_build": { "type": "string" },
+    "config_id_platform": { "type": "string" },
+    "cpu_signature": { "type": "string" },
+    "cpu_vendor": { "type": "string" },
+    "detection_suppression_status": { "type": "string" },
+    "external_ip": { "type": "string", "format": "ipv4" },
+    "mac_address": { "type": "string" },
+    "hostname": { "type": "string" },
+    "host_hidden_status": { "type": "string" },
+    "filesystem_containment_status": { "type": "string" },
+    "first_seen": { "type": "string", "format": "date-time" },
+    "last_seen": { "type": "string", "format": "date-time" },
+    "local_ip": { "type": "string", "format": "ipv4" },
+    "machine_domain": { "type": "string" },
+    "major_version": { "type": "string" },
+    "minor_version": { "type": "string" },
+    "os_version": { "type": "string" },
+    "os_build": { "type": "string" },
+    "platform_id": { "type": "string" },
+    "platform_name": { "type": "string" },
+    "policies": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "policy_type": { "type": "string" },
+          "policy_id": { "type": "string" },
+          "applied": { "type": "boolean" },
+          "settings_hash": { "type": "string" },
+          "assigned_date": { "type": "string", "format": "date-time" },
+          "applied_date": { "type": "string", "format": "date-time" },
+          "rule_groups": { "type": "array" }
+        }
+      }
+    },
+    "reduced_functionality_mode": { "type": "string" },
+    "rtr_state": { "type": "string" },
+    "device_policies": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "properties": {
+          "policy_type": { "type": "string" },
+          "policy_id": { "type": "string" },
+          "applied": { "type": "boolean" },
+          "settings_hash": { "type": "string" },
+          "assigned_date": { "type": "string", "format": "date-time" },
+          "applied_date": { "type": "string", "format": "date-time" }
+        }
+      }
+    },
+    "groups": { "type": "array", "items": { "type": "string" } },
+    "group_hash": { "type": "string" },
+    "product_type": { "type": "string" },
+    "product_type_desc": { "type": "string" },
+    "provision_status": { "type": "string" },
+    "serial_number": { "type": "string" },
+    "service_pack_minor": { "type": "string" },
+    "pointer_size": { "type": "string" },
+    "status": { "type": "string" },
+    "system_manufacturer": { "type": "string" },
+    "system_product_name": { "type": "string" },
+    "tags": { "type": "array", "items": { "type": "string" } },
+    "modified_timestamp": { "type": "string", "format": "date-time" },
+    "meta": {
+      "type": "object",
+      "properties": {
+        "version": { "type": "string" },
+        "version_string": { "type": "string" }
+      }
+    },
+    "kernel_version": { "type": "string" },
+    "os_product_name": { "type": "string" },
+    "chassis_type": { "type": "string" },
+    "chassis_type_desc": { "type": "string" },
+    "last_reboot": { "type": "string", "format": "date-time" },
+    "host_utc_offset": { "type": "string" },
+    "connection_ip": { "type": "string", "format": "ipv4" },
+    "default_gateway_ip": { "type": "string", "format": "ipv4" },
+    "connection_mac_address": { "type": "string" }
+  }
+}
