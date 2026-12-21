@@ -2,4 +2,4 @@
 # crowdstrike-falconpy stays unpinned per CrowdStrike guidance (first-party, back-compatible).
 # Everything else is pinned exactly so Dependabot moves it through reviewable bumps.
 crowdstrike-falconpy
-pyyaml==6.0.4
+pyyaml==6.0.5
